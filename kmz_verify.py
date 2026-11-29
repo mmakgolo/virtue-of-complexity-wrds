@@ -7,11 +7,10 @@ import json
 from pathlib import Path
 import sys
 
-import numpy as np
 from PIL import Image, ImageChops
 
 from kmz_notebook import NOTEBOOK, section_items, snapshot
-from kmz_run import TARGET, expected_shapes, load_run, read_block
+from kmz_run import TARGET, accepted_final, load_run, seed_digest, verify_blocks
 
 
 FIGURES = tuple(f"figure_{number}" for number in range(7, 12))
@@ -53,12 +52,21 @@ def _check_saved(metadata, cells):
     count = metadata["draws"]
     if metadata["target"] != TARGET or not 1 <= count <= TARGET:
         raise ValueError(f"Invalid saved draw count {count}")
+    final_status = metadata.get("final_status")
+    if final_status not in (None, "user_cutoff", "target_reached"):
+        raise ValueError("Unrecognized notebook final status")
+    accepted = final_status == "user_cutoff"
+    if final_status:
+        if (metadata.get("original_target") != TARGET or metadata.get("final_draws") != count
+                or (count < TARGET) != accepted
+                or metadata.get("seed_sha256") != seed_digest(range(1, count+1))):
+            raise ValueError("Saved final metadata disagrees with its seed coverage or original plan")
     status_text = cells["status"][-1]["text/plain"]
-    label = "complete" if count == TARGET else "partial"
+    label = "final at user cutoff" if accepted else "complete" if count == TARGET else "partial"
     if status_text.count(f"{count:,} / {TARGET:,} draws · {label}") != 3:
         raise ValueError("The three exhibit families have inconsistent saved draw counts")
     readout = cells["readout"][0]["text/plain"]
-    prefix = "Final" if count == TARGET else "Interim"
+    prefix = "Final" if accepted or count == TARGET else "Interim"
     if not readout.startswith(f"{prefix} comparison using {count:,} complete matched draws"):
         raise ValueError("The written comparison disagrees with the saved draw count")
     for key in FIGURES:
@@ -100,30 +108,28 @@ def verify_final(path=NOTEBOOK):
     import kmz_data
 
     metadata, cells = _saved_cells(path)
-    if metadata.get("draws") != TARGET or metadata.get("target") != TARGET:
-        raise ValueError(f"Saved notebook is at {metadata.get('draws', 0):,}/{TARGET:,} draws")
     _check_saved(metadata, cells)
+    count = metadata["draws"]
+    accepted = metadata.get("final_status") == "user_cutoff"
+    if count != TARGET and not accepted:
+        raise ValueError(f"Saved notebook is still interim at {count:,}/{TARGET:,} draws")
     if not kmz_data.UPDATED_FILE.is_file():
         raise ValueError("The cached WRDS extension used for this run is missing")
     data, directory = load_run()
     status = json.loads((directory / "status.json").read_bytes())
-    if (directory.name != metadata["input_id"] or status["state"] != "complete"
-            or status["completed"] != TARGET or status["target"] != TARGET):
+    state = "final_at_user_cutoff" if accepted else "complete"
+    if (directory.name != metadata["input_id"] or status["state"] != state
+            or status["completed"] != count or status["target"] != TARGET):
         raise ValueError("Coordinator and saved notebook have not finalized the same run")
-    months, _, _, names = data
-    shapes = expected_shapes(len(months), len(names))
-    seeds = set()
-    for block in sorted(directory.glob("block_*.npz")):
-        ids, totals = read_block(block)
-        if seeds.intersection(ids):
-            raise ValueError(f"Duplicate checkpoint draws in {block.name}")
-        seeds.update(ids)
-        if totals.keys() != shapes.keys() or any(
-                array.shape != shapes[key] or not np.isfinite(array).all()
-                for key, array in totals.items()):
-            raise ValueError(f"Incomplete exhibit statistics in {block.name}")
-    if seeds != set(range(1, TARGET+1)):
-        raise ValueError("Checkpoint seeds do not cover exactly 1 through 10,000")
+    cutoff = accepted_final(directory)
+    if accepted != bool(cutoff):
+        raise ValueError("Saved notebook and checkpoint have different final status")
+    if cutoff and (metadata["updated_utc"] != cutoff["accepted_utc"] or any(
+            metadata.get(key) != value or status.get(key) != value for key, value in cutoff.items())):
+        raise ValueError("Notebook metadata and run status differ from the cutoff receipt")
+    digest = verify_blocks(data, directory, count)
+    if metadata.get("seed_sha256", digest) != digest:
+        raise ValueError("Saved final seed digest differs from the checkpoint")
     result = snapshot(data, directory)
     result["as_of"] = metadata["updated_utc"]
     _compare_saved(cells, result)

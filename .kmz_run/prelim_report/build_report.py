@@ -1,13 +1,15 @@
-"""Generate a preliminary report entirely from an immutable saved notebook."""
+"""Generate the WRDS validation report from an immutable saved notebook."""
 from __future__ import annotations
 
 import argparse
 import base64
 from datetime import datetime
+import hashlib
 import io
 import json
 import os
 from pathlib import Path
+import struct
 import tempfile
 
 from PIL import Image
@@ -37,12 +39,20 @@ LINE, PALE, BG, WHITE = "#CEDAD6", "#E5EFEB", "#F8F7F2", "#FFFFFF"
 RUST = "#874A37"
 
 
-def load_checkpoint(path, expected):
+def load_checkpoint(path, expected, *, final=False):
     notebook = json.loads(Path(path).read_bytes())
     meta = notebook["metadata"]["kmz_snapshot"]
     if not (0 < expected < 10000 and meta["draws"] == expected
             and meta["target"] == 10000 and meta["input_id"] == INPUT_ID):
-        raise ValueError("Expected an exact, interim checkpoint of the requested run.")
+        raise ValueError("Expected an exact checkpoint of the requested run.")
+    if final:
+        seed_ids = struct.pack(f"<{expected}i", *range(1, expected + 1))
+        if (meta.get("final_status") != "user_cutoff" or meta.get("final_draws") != expected
+                or meta.get("original_target") != meta["target"]
+                or meta.get("seed_sha256") != hashlib.sha256(seed_ids).hexdigest()):
+            raise ValueError("The notebook does not certify this final cutoff and its matched seed IDs.")
+    elif meta.get("final_status") == "user_cutoff":
+        raise ValueError("Use --final for an accepted final notebook.")
     outputs = {}
     for cell in notebook["cells"]:
         key = cell.get("metadata", {}).get("kmz_result")
@@ -66,11 +76,13 @@ def load_checkpoint(path, expected):
         return df
 
     status = "".join(outputs["status"][-1]["text/plain"])
-    label = f"{expected:,} / 10,000 draws · partial"
+    state = "final at user cutoff" if final else "partial"
+    label = f"{expected:,} / 10,000 draws · {state}"
     if status.count(label) != 3 or not all(k in status for k in ("Table I and Figure 10", "Figures 7–9", "Figure 11")):
         raise ValueError("Saved exhibit families disagree on the draw count.")
-    if f"Interim comparison using {expected:,} complete matched draws" not in "".join(outputs["readout"][0]["text/plain"]):
-        raise ValueError("Saved interim comparison differs from the draw count.")
+    comparison = "Final" if final else "Interim"
+    if f"{comparison} comparison using {expected:,} complete matched draws" not in "".join(outputs["readout"][0]["text/plain"]):
+        raise ValueError("Saved comparison differs from the requested checkpoint status or draw count.")
     table = frame("table", ["Source", "T", "Model"])
     gaps = frame("original_gap", ["T", "Model"])
     evidence = frame("holdout_evidence", ["T", "Measure"])
@@ -118,9 +130,10 @@ class Report:
     def __init__(self, path, data):
         self.meta, self.table, self.gaps, self.evidence, self.imp, self.images = data
         self.n = self.meta["draws"]
-        self.preview = self.n != 6000
+        self.final = self.meta.get("final_status") == "user_cutoff"
+        self.edition = "Final" if self.final else ("Preliminary" if self.n == 6000 else "Layout preview")
         self.c = canvas.Canvas(str(path), pagesize=(WIDTH, HEIGHT), pageCompression=1)
-        self.c.setTitle(f"Preliminary WRDS validation | {self.n:,} matched draws")
+        self.c.setTitle(f"{self.edition} WRDS validation | {self.n:,} matched draws")
         self.c.setAuthor("WRDS replication of Kelly, Malamud and Zhou")
         self.page_num = 0
 
@@ -156,7 +169,7 @@ class Report:
         self.c.addOutlineEntry(section + " | " + title, f"p{self.page_num}", level=0)
         self.rect(0, 0, WIDTH, HEIGHT, BG)
         self.text(LEFT, 27, section, 10.5, "Bold", ACCENT)
-        right = f"PRELIMINARY  /  {self.n:,} DRAWS" if not self.preview else f"LAYOUT PREVIEW  /  {self.n:,} DRAWS"
+        right = f"{self.edition.upper()}  /  {self.n:,} DRAWS"
         self.text(RIGHT, 28, right, 9, "Bold", SUBTLE, "right")
         self.line(LEFT, RIGHT, 52)
         self.text(LEFT, 68, title, 28.5, "Serif")
@@ -231,7 +244,7 @@ class Report:
 
     def first(self):
         self.page("Return prediction", "The virtue of complexity",
-                  "Preliminary WRDS validation of Kelly, Malamud and Zhou’s U.S. market forecasts")
+                  f"{self.edition} WRDS validation of Kelly, Malamud and Zhou’s U.S. market forecasts")
         non = "Nonlinear ridge"
         r = self.gaps.xs(non, level="Model")
         maxgap = r["R² (%)"].abs().max()
@@ -243,7 +256,7 @@ class Report:
         negative = int((forward_non["R² (%)"] < 0).sum())
         linear_wins = int((forward_non["Sharpe"] < forward_linear["Sharpe"]).sum())
         self.line(LEFT, RIGHT, 152, ACCENT, 1.4)
-        title = "The historical result holds up in replication." if maxgap < .10 else "The original-sample comparison."
+        title = "Historical nonlinear forecasts match closely." if maxgap < .10 else "How the historical estimates compare"
         self.text(LEFT, 171, title, 22, "Serif")
         self.para(LEFT, 212, SPAN,
                   f"The nonlinear model’s predictive R² was within <b>{number(maxgap,3)} percentage points</b> "
@@ -278,9 +291,11 @@ class Report:
                   "January 2024–December 2025, the first 24 full months after online publication.")
         stamp = datetime.fromisoformat(self.meta["updated_utc"]).astimezone()
         self.line(LEFT,RIGHT,770)
+        cutoff = (f"The run closed at {self.n:,} matched draws out of the 10,000 originally planned. "
+                  if self.final else f"Frozen notebook checkpoint with {self.n:,} of 10,000 matched draws. ")
         self.para(LEFT,783,SPAN,
-                  f"Frozen notebook checkpoint · {self.n:,} of 10,000 matched draws · {stamp:%B %d, %Y, %I:%M %p} "
-                  f"{stamp.tzname()}. Each draw includes the full feature grid and all 15 omission refits. "
+                  cutoff + f"Saved {stamp:%B %d, %Y, %I:%M %p} {stamp.tzname()}. "
+                  "Each draw includes the full feature grid and all 15 omission refits. "
                   "The paper’s Table I ensemble uses 1,000 draws.",size=10.6,leading=15,color=SUBTLE)
         self.end()
 
@@ -325,10 +340,14 @@ class Report:
                            ["Window","Measure","Nonlinear","Linear ridge","Difference","95% interval"],rows,
                            leftcols=(0,1),row_h=23,line_before=(2,4))
         covered = int(((self.evidence["95% low"]<=0)&(self.evidence["95% high"]>=0)).sum())
+        interval_summary = ("All six paired intervals include zero." if covered == 6
+                            else f"{covered} of six paired intervals include zero.")
         self.para(LEFT,bottom+22,SPAN,
-                  f"<b>{covered} of six paired intervals include zero.</b> The intervals resample months in "
-                  "three-month circular blocks using 4,999 bootstrap samples and hold the fitted forecasts fixed. "
-                  "A larger feature ensemble reduces simulation variation. The holdout still spans two years.",
+                  f"<b>{interval_summary}</b> "
+                  + ("The 24 months provide too little evidence to distinguish the models on either measure. "
+                     if covered == 6 else "")
+                  + "The intervals hold forecasts fixed and resample months in three-month circular blocks "
+                  "using 4,999 bootstrap samples.",
                   size=11.9,leading=16.4)
         self.para(LEFT,bottom+93,SPAN,
                   "Updated Goyal–Welch predictor histories can incorporate later revisions. This evaluates "
@@ -395,18 +414,21 @@ class Report:
         self.c.save()
 
 
-def build(notebook, expected_count, output):
-    data = load_checkpoint(notebook, expected_count)
+def build(notebook, expected_count, output, *, final=False):
+    data = load_checkpoint(notebook, expected_count, final=final)
     register_fonts()
     output = Path(output).resolve()
     with tempfile.NamedTemporaryFile(dir=output.parent, suffix=".pdf", delete=False) as f:
         staging = Path(f.name)
     try:
-        Report(staging,data).write()
+        report = Report(staging,data)
+        report.write()
         reader = PdfReader(str(staging))
         pages = [page.extract_text() for page in reader.pages]
-        if (len(pages) != 8 or not all(f"{expected_count:,} DRAWS" in s for s in pages)
-                or not all(f"Figure {i}" in pages[i-4] for i in range(7,12))):
+        header = f"{report.edition.upper()} / {expected_count:,} DRAWS"
+        if (len(pages) != 8 or not all(header in " ".join(s.split()) for s in pages)
+                or not all(f"Figure {i}" in pages[i-4] for i in range(7,12))
+                or not all(len(page.images) == 2 for page in reader.pages[3:])):
             raise ValueError("Generated PDF failed exhibit and snapshot coverage checks.")
         os.replace(staging,output)
     finally:
@@ -419,5 +441,6 @@ if __name__ == "__main__":
     parser.add_argument("--notebook",required=True,type=Path)
     parser.add_argument("--expected-draws",required=True,type=int)
     parser.add_argument("--output",required=True,type=Path)
+    parser.add_argument("--final", action="store_true", help="Require an accepted final-cutoff notebook.")
     args = parser.parse_args()
-    build(args.notebook,args.expected_draws,args.output)
+    build(args.notebook,args.expected_draws,args.output,final=args.final)

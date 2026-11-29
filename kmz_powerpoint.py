@@ -1,4 +1,4 @@
-"""Build the final local PowerPoint from the verified 10,000-draw WRDS notebook."""
+"""Build the final local PowerPoint from the verified WRDS notebook."""
 import argparse
 import importlib
 import json
@@ -48,11 +48,10 @@ def wait_for_run(directory):
     previous_state = None
     while True:
         status = run_status(directory)
-        if status["state"] == "complete":
-            if status["completed"] != TARGET:
-                raise ValueError(f"Completed coordinator reports {status['completed']} of {TARGET}")
+        if status["state"] in ("complete", "final_at_user_cutoff"):
+            # The final build verifies the notebook and exact saved seed set next.
             return
-        if status["state"] != "running":
+        if status["state"] not in ("running", "finalization_pending"):
             raise RuntimeError(f"Coordinator {status['state']} after {status['completed']} draws. "
                                f"{status.get('error', '')}".strip())
         stage = status["completed"] // 100
@@ -64,9 +63,15 @@ def wait_for_run(directory):
 
 def extract_data(result, inputs, preview):
     count = inputs["draws"]
+    planned = inputs["target_draws"]
     if (not count or count != result["draw_count"] or count != inputs["vi_draws"]
-            or (not preview and count != TARGET)):
+            or count > planned):
         raise ValueError("Input draws disagree with the verified comparison")
+    if not preview:
+        if count != result.get("final_draws", planned) or planned != result.get("original_target", planned):
+            raise ValueError("Final draw count or original target disagrees with the verified notebook")
+        if count < planned and result.get("final_status") != "user_cutoff":
+            raise ValueError("An early final deck requires a verified user cutoff")
     table, hold, imp = result["table"], result["holdout_evidence"], result["importance"]
     hist, paper, post = (table.loc[s] for s in [SOURCES[1], SOURCES[0], SOURCES[2]])
     def fixed(data, window, model, col, places):
@@ -134,7 +139,8 @@ def extract_data(result, inputs, preview):
         ordered = imp.loc[sample].loc[order]
         omissions[sample] = {"names":order,"r2":ordered["R² change (pp)"].tolist(),
                              "sr":ordered["Sharpe change"].tolist()}
-    return dict(draws=count, preview=preview, id=result["input_id"], asof=result["as_of"],
+    return dict(draws=count, plannedDraws=planned, preview=preview,
+                id=result["input_id"], asof=result["as_of"],
                 headline=headline, forward=forward, full=full, intervals=intervals,
                 r2gap=display_number(gaps["R² (%)"].max(), 3),
                 srgap=display_number(gaps["Sharpe"].max(), 3), wins=wins, covered=covered,

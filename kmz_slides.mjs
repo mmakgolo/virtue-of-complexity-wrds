@@ -11,8 +11,9 @@ const c = {bg:"#F8F6F1",dark:"#112F32",ink:"#142E33",accent:"#10665F",muted:"#45
 const tones = ["#482575","#3D5488","#28778D","#159284","#50A967","#AF8519","#9A6429"];
 const windowColors = [c.accent,c.clay,"#625582"];
 const paper = "Kelly, B., Malamud, S. and Zhou, K. (2024). The Virtue of Complexity in Return Prediction. The Journal of Finance 79, 459–503. https://doi.org/10.1111/jofi.13298";
-const checkpoint = (d.preview?"INTERIM PREVIEW · ":"")+d.draws.toLocaleString("en-US")+" matched draws";
-const provenance = "Source notebook: Kelly_Malamud_Zhou_WRDS.ipynb. Input and solver ID "+d.id+". Snapshot "+d.asof+". "+checkpoint+".";
+const checkpoint = (d.preview?"Interim preview":"Final results")+" · "+d.draws.toLocaleString("en-US")+" matched draws";
+const originalPlan = !d.preview && d.draws<d.plannedDraws ? "Originally planned "+d.plannedDraws.toLocaleString("en-US")+" draws" : "";
+const provenance = "Source notebook: Kelly_Malamud_Zhou_WRDS.ipynb. Input and solver ID "+d.id+". Snapshot "+d.asof+". "+checkpoint+"."+(originalPlan?" "+originalPlan+".":"");
 const manifest = {titles:[],tables:[],charts:{}};
 const sampleLabel = {original:"Original WRDS sample through 2020",post:"January 2024 to December 2025"};
 const num = (v,n=2)=>Number(v).toFixed(n).replace("-","−");
@@ -72,7 +73,7 @@ function scatter(s,pos,series,colors,xAxis,yAxis={}) {
       line:{style:"solid",width:1.9,fill:colors[i]},marker:{symbol:"none"}})),
     scatterOptions:{style:"line"},hasLegend:false,
     xAxis:{textStyle:axisText,tickLabelPosition:"low",majorGridlines:null,...xAxis},
-    yAxis:{textStyle:axisText,numberFormatCode:"0.##",
+    yAxis:{textStyle:axisText,tickLabelPosition:"low",numberFormatCode:"General",
       majorGridlines:{style:"solid",fill:c.grid,width:.7},...yAxis},
     chartFill:c.bg,plotAreaFill:c.bg});
 }
@@ -88,7 +89,8 @@ async function referenceImage(s,n,x,y,w,h) {
   const s=slide("The Virtue of Complexity\nin Return Prediction","",true);
   txt(s,"Journal","Kelly, Malamud & Zhou   ·   The Journal of Finance, 2024",70,72,1143,45,{size:24,color:c.pale});
   txt(s,"Subtitle","A WRDS replication and a two-year post-publication test",70,463,1132,79,{size:35,color:c.gold});
-  txt(s,"Status",checkpoint+"   ·   Table I and Figures 7–11",70,634,1150,52,{size:21,color:c.pale});
+  txt(s,"Status",checkpoint+"   ·   Table I and Figures 7–11",70,originalPlan?594:634,1150,48,{size:21,color:c.pale});
+  if(originalPlan) txt(s,"Original draw budget",originalPlan,70,640,1150,35,{size:19,color:c.pale});
   notes(s,"The paper studies when a highly parameterized model can recover signals in U.S. market returns. We compare the published diagnostics with the WRDS replication and evaluate the model on a later sample.");
 }
 {
@@ -166,7 +168,7 @@ for(const sample of ["original","post"]){
     s.charts.add("bar",{position:{left:x,top:224,width:565,height:369},categories:[...v.names].reverse(),
       series:[{name:title,values:chartData([...v[key]].reverse()),fill}],barOptions:{direction:"bar",grouping:"clustered",gapWidth:55},hasLegend:false,
       xAxis:{textStyle:axisText,majorGridlines:null,tickLabelPosition:"low"},
-      yAxis:{textStyle:axisText,numberFormatCode:"0.##",majorGridlines:{style:"solid",fill:c.grid,width:.7}},
+      yAxis:{textStyle:axisText,numberFormatCode:"General",majorGridlines:{style:"solid",fill:c.grid,width:.7}},
       chartFill:c.bg,plotAreaFill:c.bg});
   }
   const k=v.r2.indexOf(Math.max(...v.r2));

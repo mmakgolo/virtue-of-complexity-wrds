@@ -152,12 +152,14 @@ def _importance_table(months, y, feature_names, drop, full, vi_draws, holdout):
     return pd.DataFrame.from_records(records, columns=cols).set_index(cols[:2])
 
 
-def _count_label(count, goal):
+def _count_label(count, goal, accepted_draws=None):
+    if accepted_draws is not None and count == accepted_draws:
+        return f"{count:,} / {goal:,} draws · final at user cutoff"
     return f"{count:,} / {goal:,} draws · " + (
         "complete" if count == goal else "partial" if count else "pending")
 
 
-def _curve_figure(number, curves, count, goal, holdout):
+def _curve_figure(number, curves, count, label, holdout):
     specs = {
         7: [(12,"r2","A · Forecast R² (%)"), (12,"beta_norm2","B · Squared coefficient norm"),
             (12,"mean","C · Monthly mean"), (12,"vol","D · Monthly volatility")],
@@ -194,11 +196,11 @@ def _curve_figure(number, curves, count, goal, holdout):
                for c,z in zip(colors,PENALTIES)]
     fig.legend(handles=handles, loc="outside lower center", ncol=7,
                title="Ridge penalty z", frameon=False, fontsize=8)
-    fig.suptitle(f"Figure {number}  ·  {_count_label(count,goal)}",fontsize=14)
+    fig.suptitle(f"Figure {number}  ·  {label}",fontsize=14)
     return fig
 
 
-def _positions_figure(months, forecasts, draws, goal, holdout):
+def _positions_figure(months, forecasts, draws, label, holdout):
     fig, axes = plt.subplots(1,2,figsize=(13.5,3.6),layout="constrained", width_ratios=[1.5,1])
     for ax, sample in zip(axes, SAMPLE_NAMES):
         first, last = (months[12],pd.Period("2020-12",freq="M")) if sample=="original" else holdout
@@ -220,11 +222,11 @@ def _positions_figure(months, forecasts, draws, goal, holdout):
         ax.axhline(0,color=".45",lw=.7)
         ax.grid(axis="y",alpha=.2)
     axes[0].set_ylabel("Market position, six-month average")
-    fig.suptitle(f"Figure 10  ·  Timing positions  ·  {_count_label(draws,goal)}",fontsize=14)
+    fig.suptitle(f"Figure 10  ·  Timing positions  ·  {label}",fontsize=14)
     return fig
 
 
-def _vi_figure(importance, draws, goal, holdout):
+def _vi_figure(importance, draws, label, holdout):
     fig, axes = plt.subplots(2,2,figsize=(13.5,6.0),sharex="col",layout="constrained")
     order = (importance.loc["original"].sort_values("R² change (pp)",ascending=False).index
              if draws else [])
@@ -245,12 +247,12 @@ def _vi_figure(importance, draws, goal, holdout):
         axes[0,j].set_title("Original sample" if j==0 else f"{holdout[0]} to {holdout[1]}",
                             fontsize=10)
     fig.suptitle(f"Figure 11  ·  Full model minus refit with one predictor omitted  ·  "
-                 f"{_count_label(draws,goal)}",fontsize=13)
+                 f"{label}",fontsize=13)
     return fig
 
 
 def render_exhibits(months, y, feature_names, forecasts, curves, drop_forecasts, *,
-                    draws, vi_draws, target_draws=10_000,
+                    draws, vi_draws, target_draws=10_000, accepted_draws=None,
                     holdout=("2024-01","2025-12"), vi_full_forecast=None):
     """Build exhibits from a consistent snapshot of original and post-publication forecasts.
 
@@ -285,14 +287,17 @@ def render_exhibits(months, y, feature_names, forecasts, curves, drop_forecasts,
     full = vi_full_forecast if vi_full_forecast is not None else forecasts.get((12,"Nonlinear ridge"))
     importance = _importance_table(months,y,feature_names,drop_forecasts,full,vi_draws,holdout)
     curve_draws = draws if curves is not None and len(curves) else 0
-    figures = {n:_curve_figure(n,curves,curve_draws,target_draws,holdout) for n in (7,8,9)}
-    figures[10] = _positions_figure(months,forecasts,draws,target_draws,holdout)
-    figures[11] = _vi_figure(importance,vi_draws,target_draws,holdout)
+    if accepted_draws is not None and not (0 < accepted_draws == draws == curve_draws == vi_draws < target_draws):
+        raise ValueError("All exhibit groups must use the same accepted final seed set")
+    labels = [_count_label(c, target_draws, accepted_draws) for c in (draws, curve_draws, vi_draws)]
+    figures = {n:_curve_figure(n,curves,curve_draws,labels[1],holdout) for n in (7,8,9)}
+    figures[10] = _positions_figure(months,forecasts,draws,labels[0],holdout)
+    figures[11] = _vi_figure(importance,vi_draws,labels[2],holdout)
     status = pd.DataFrame({
         "Exhibit":["Table I and Figure 10","Figures 7–9","Figure 11"],
         "Finished independent draws":[draws,curve_draws,vi_draws],
-        "Requested independent draws":target_draws,
-        "Run status":[_count_label(c,target_draws) for c in (draws,curve_draws,vi_draws)],
+        ("Originally planned draws" if accepted_draws is not None else "Requested independent draws"):target_draws,
+        "Run status":labels,
     }).set_index("Exhibit")
     reference_dir = Path(__file__).resolve().parent / "data" / "paper_figures"
     return {"status":status, "table":table, "headline":headline,

@@ -1,8 +1,12 @@
 # The Virtue of Complexity in Return Prediction
 
-This project reproduces Table I and Figures 7–11 of Kelly, Malamud and Zhou using monthly CRSP equity returns from WRDS. It compares the paper’s sample through December 2020 with a 24-month holdout from January 2024 through December 2025. The rolling models continue to train on intervening observations. The experiment targets 10,000 independent random-feature draws with 12-, 60- and 120-month training windows. [Journal article and replication archive](https://onlinelibrary.wiley.com/doi/10.1111/jofi.13298#support-information-section)
+This project reproduces Table I and Figures 7–11 of Kelly, Malamud and Zhou using monthly CRSP equity returns from WRDS. It compares the paper’s sample through December 2020 with a 24-month holdout from January 2024 through December 2025. The rolling models continue to train on intervening observations. The final analysis uses **5,061 matched random-feature draws** in the 12-, 60- and 120-month training windows. The project originally planned 10,000 draws and closed at the saved count. [Journal article and replication archive](https://onlinelibrary.wiley.com/doi/10.1111/jofi.13298#support-information-section)
 
-Open [the Jupyter notebook](Kelly_Malamud_Zhou_WRDS.ipynb) to see the comparisons. Each saved result shows its draw count. The holdout intervals use paired three-month block resampling of the same 24 monthly returns. The [PowerPoint](Validation%20of%20The%20Virtue%20of%20Complexity.pptx) initially presents an interim checkpoint of 21 draws. The completed presentation identifies its 10,000-draw sample on the title slide.
+The [Jupyter notebook](Kelly_Malamud_Zhou_WRDS.ipynb), [validation report](Final%20WRDS%20Validation%20-%205061%20Draws.pdf) and [PowerPoint](Validation%20of%20The%20Virtue%20of%20Complexity.pptx) present the published results, the historical WRDS estimates and the 2024–2025 test. The holdout intervals use paired three-month block resampling of the same 24 monthly returns.
+
+Across the three training windows, nonlinear ridge attained historical out-of-sample R² of 0.594%, 0.446% and 0.299%, compared with the published 0.6%, 0.5% and 0.3%. In 2024–2025, linear ridge achieved a higher R² and a higher timing Sharpe ratio at each window length. All six 95% intervals for the paired model differences included zero.
+
+The final checkpoint contains every seed from 1 through 5,061 exactly once. Seeds 1–970 ran on the CPU and seeds 971–5,061 used the Intel Arc/CPU implementation. The input and solver fingerprint is `7d3eddb72f45742142248c72`. The SHA-256 of the sorted seed IDs as little-endian 32-bit integers is `8e8f6519c7d4a61910fb0eba043b5dd2b6902658aabc67520c6998224e55f90d`.
 
 The published figure panels are © 2023 Bryan Kelly, Semyon Malamud and Kangying Zhou, licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). The accompanying WRDS charts show this project’s estimates.
 
@@ -30,17 +34,24 @@ ORDER BY caldt;
 
 ## Run and verify
 
-The reference environment uses Python 3.11. From the project root in Windows PowerShell, create an isolated environment and start the CPU run. Select the same environment as the kernel in your Jupyter frontend.
+The reference environment uses Python 3.11. To reproduce the 5,061-draw analysis from a fresh clone, prepare the inputs above, then run these commands in Windows PowerShell from the project root. Select the same environment as the kernel in your Jupyter frontend.
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python kmz_run.py --workers 5 --backend cpu
+python kmz_run.py --workers 5 --backend cpu --draw-limit 5061
+python kmz_run.py --accept-current 5061 --expected-seed-sha256 8e8f6519c7d4a61910fb0eba043b5dd2b6902658aabc67520c6998224e55f90d
+python kmz_verify.py
 ```
 
-The coordinator saves complete draws under `.kmz_run/` and updates the notebook every 50 draws after the initial checkpoints. Rerun the command to resume those checkpoints. A fresh clone starts a new run. With the local inputs present, `python kmz_run.py --status` shows progress. Run `python kmz_verify.py --interim` to check the saved notebook or `python kmz_verify.py` to verify all 10,000 seed IDs and rebuild the final exhibits.
+The coordinator saves complete draws under `.kmz_run/` and updates the notebook every 50 draws after the initial checkpoints. With the local inputs present, `python kmz_run.py --status` shows the saved state. The coordinator recognizes an accepted final checkpoint on restart. Run `python kmz_verify.py --interim` to check the saved notebook on its own. Run `python kmz_verify.py` with the local inputs and checkpoint blocks to verify the final seed set and independently rebuild the exhibits.
 
 `--backend arc` enables the hybrid implementation tested on Windows with Intel Arc graphics, a double-precision OpenCL driver, MinGW-w64 GCC on `PATH` and the SciPy OpenBLAS wheel. The reference CPU backend uses the Python dependencies alone. After completion, `python kmz_powerpoint.py --render` builds the PowerPoint and slide previews. This step also needs the Codex presentation runtime and its `container_tools` directory, configurable with `KMZ_CODEX_RUNTIME` and `KMZ_PRESENTATION_TOOLS`.
 
-For the 6,000-draw preliminary PDF, set `KMZ_PDF_PYTHON` to a Python executable with the Codex PDF dependencies and run `python .kmz_run/prelim_report/publish_6000.py` in a separate terminal before the milestone. It calls `kmz_capture.py` to freeze the notebook, then [.kmz_run/prelim_report/build_report.py](.kmz_run/prelim_report/build_report.py) to render the PDF. This capture targets the recorded input and solver fingerprint `7d3eddb72f45742142248c72`.
+To regenerate the final report on Windows, install the PDF and HTML-table dependencies in the same environment. The PDF uses the Segoe UI and Georgia fonts supplied with Windows.
+
+```powershell
+python -m pip install reportlab pypdf lxml
+python .kmz_run/prelim_report/build_report.py --notebook Kelly_Malamud_Zhou_WRDS.ipynb --expected-draws 5061 --final --output "Final WRDS Validation - 5061 Draws.pdf"
+```

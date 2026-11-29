@@ -13,7 +13,7 @@ import pandas as pd
 from IPython.display import display
 
 from kmz_exhibits import render_exhibits
-from kmz_run import ROOT, TARGET, WORK, load_run, report_inputs, utc_now
+from kmz_run import ROOT, TARGET, WORK, accepted_final, load_run, report_inputs, seed_digest, utc_now
 
 NOTEBOOK = ROOT / "Kelly_Malamud_Zhou_WRDS.ipynb"
 
@@ -25,7 +25,14 @@ def snapshot(data=None, directory=None):
     with plt.ioff():
         output = render_exhibits(**inputs)
     output["draw_count"] = inputs["draws"]
-    output["as_of"] = utc_now()
+    cutoff = accepted_final(directory)
+    output["original_target"] = TARGET
+    if cutoff:
+        output.update(cutoff)
+    elif inputs["draws"] == TARGET:
+        output.update(final_draws=TARGET, final_status="target_reached",
+                      seed_sha256=seed_digest(range(1, TARGET+1)))
+    output["as_of"] = cutoff["accepted_utc"] if cutoff else utc_now()
     output["input_id"] = directory.name
     for figure in output["figures"].values():
         plt.close(figure)  # Retain handles for explicit rendering in Jupyter.
@@ -50,8 +57,11 @@ def readout(result):
     if not count:
         return "The deterministic linear benchmarks are available. The nonlinear comparison will appear after the first complete paired draw."
     table = result["table"]
-    prefix = "Final" if count == TARGET else "Interim"
+    accepted = result.get("final_status") == "user_cutoff"
+    prefix = "Final" if accepted or count == TARGET else "Interim"
     lines = [f"{prefix} comparison using {count:,} complete matched draws and 24 post-publication returns."]
+    if accepted:
+        lines.append(f"The run closed at the requested cutoff of {count:,} draws from an original plan of {TARGET:,}.")
     for T in (12,60,120):
         orig = table.loc[("Original WRDS",T,"Nonlinear ridge")]
         new = table.loc[("Post-publication WRDS",T,"Nonlinear ridge")]
@@ -66,6 +76,11 @@ def readout(result):
     positives = int((non["R² (%)"]>0).sum())
     lines.append(f"In the newer sample, nonlinear R² was positive in {positives} of 3 windows and "
                  f"exceeded linear ridge in {wins} of 3. Each window uses the same 24 realized months.")
+    if accepted:
+        evidence = result["holdout_evidence"]
+        include_zero = int(((evidence["95% low"] <= 0) & (evidence["95% high"] >= 0)).sum())
+        lines.append(f"Of the six paired 95% block-bootstrap intervals for the R² and Sharpe differences, "
+                     f"{include_zero} include zero. The two-year test leaves substantial uncertainty.")
     return "\n".join(lines)
 
 
@@ -113,6 +128,9 @@ def refresh_notebook(data=None, directory=None, *, notebook_path=NOTEBOOK):
             cell["execution_count"] = None
         nb["metadata"]["kmz_snapshot"] = {"draws":result["draw_count"],"target":TARGET,
                                           "updated_utc":result["as_of"],"input_id":result["input_id"]}
+        for key in ("original_target", "final_draws", "final_status", "seed_sha256", "accepted_utc"):
+            if key in result:
+                nb["metadata"]["kmz_snapshot"][key] = result[key]
         backend_log = WORK / result["input_id"] / "execution_backends.json"
         if backend_log.is_file():
             nb["metadata"]["kmz_snapshot"]["execution_backends"] = json.loads(backend_log.read_bytes())
