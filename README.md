@@ -6,6 +6,8 @@ The [Jupyter notebook](Kelly_Malamud_Zhou_WRDS.ipynb), [validation report](Final
 
 The [final Fordham paper](The%20Virtue%20of%20Complexity%20in%20Return%20Prediction%20-%20Final%20-%205061%20Draws.pdf) and [downloadable LaTeX bundle](The%20Virtue%20of%20Complexity%20in%20Return%20Prediction%20-%20Final%20-%205061%20Draws%20-%20LaTeX.zip) capture the 5,061-draw edition. To edit it on GitHub, open the [LaTeX source folder](paper/). The main file is [paper.tex](paper/paper.tex), and the empirical tables and their interpretation are in [results.tex](paper/results.tex). To rebuild locally, run `latexmk -pdf -outdir=build paper.tex` from the `paper` directory.
 
+For the group’s working draft, edit [the manuscript in the group’s original format](paper/group-draft/paper.tex). It incorporates the WRDS tables, figure and holdout analysis before the group’s conclusion. [Read the working PDF](paper/group-draft/group-draft.pdf) or [download the LaTeX project](paper/group-draft/group-draft-latex.zip).
+
 Across the three training windows, nonlinear ridge attained historical out-of-sample R² of 0.594%, 0.446% and 0.299%, compared with the published 0.6%, 0.5% and 0.3%. In 2024–2025, linear ridge achieved a higher R² and a higher timing Sharpe ratio at each window length. All six 95% intervals for the paired model differences included zero.
 
 The final checkpoint contains every seed from 1 through 5,061 exactly once. Seeds 1–970 ran on the CPU and seeds 971–5,061 used the Intel Arc/CPU implementation. The input and solver fingerprint is `7d3eddb72f45742142248c72`. The SHA-256 of the sorted seed IDs as little-endian 32-bit integers is `8e8f6519c7d4a61910fb0eba043b5dd2b6902658aabc67520c6998224e55f90d`.

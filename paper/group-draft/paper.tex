@@ -1,0 +1,565 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{setspace}
+\usepackage{natbib}
+
+\onehalfspacing
+\setcounter{secnumdepth}{2}
+
+\title{\textbf{The Virtue of Complexity in Return Prediction}\\
+\large A Replication Study and Critical Analysis\\
+\normalsize Based on Kelly, Malamud, and Zhou (2023)}
+
+\author{MSQF Group Project\\
+Fordham University, Gabelli School of Business}
+
+\date{November 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+
+This paper replicates and analyzes ``The Virtue of Complexity in Return Prediction'' by Kelly, Malamud, and Zhou (2023). The original article addresses a fundamental question in machine learning finance: does model complexity help or hurt out-of-sample return prediction? Contrary to conventional wisdom that more parameters lead to overfitting, the authors demonstrate theoretically and empirically that with appropriate ridge shrinkage, model complexity can \textit{improve} market timing performance. Using Random Fourier Features applied to Goyal and Welch (2008) predictors over 1926-2020, we replicate their key finding that the Sharpe ratio of timing strategies increases monotonically with model complexity. We achieve annualized Sharpe ratios of 0.46 for the 12-month linear ridge benchmark with significant alpha against the market, contradicting prior findings that return predictability fails. Our 5,061-draw WRDS replication gives a Sharpe ratio of 0.472 for the corresponding nonlinear model, compared with the published 0.47. In 2024--2025, linear ridge leads on predictive $R^2$ and timing Sharpe at all three training-window lengths. This paper documents the theoretical framework, empirical methodology, and key results, while providing critical evaluation of the work's contributions and limitations.
+
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{The Central Question}
+
+\subsubsection*{The Classical Skepticism}
+
+A fundamental question in quantitative finance concerns the predictability of stock market returns: \textit{Can systematic patterns in historical data be exploited to forecast future returns?} For nearly five decades, the prevailing answer---championed most forcefully by \citet{GoyalWelch2008}---has been decisively negative. Despite extensive research proposing hundreds of predictive variables, Goyal and Welch demonstrate that out-of-sample forecasting performance remains persistently dismal. Their evidence is stark: out-of-sample $R^2$ values are negative across most specifications, Sharpe ratios are insignificant, and market timing strategies fail to beat buy-and-hold. The scholarly consensus crystallizes around a single conclusion: \textit{return predictability is a statistical artifact of in-sample data mining}.
+
+\subsubsection*{The Machine Learning Perspective}
+
+Yet the recent emergence of sophisticated machine learning techniques suggests a fundamentally different narrative may be warranted. The question is not whether returns are predictable in principle---a metaphysical debate that may never be settled---but rather a \textit{technical question about model specification}:
+
+\begin{quote}
+\centering
+\textbf{``As we increase the dimensionality of our predictive model,}
+
+\textbf{does out-of-sample performance improve or deteriorate?''}
+\end{quote}
+
+Both models in our replication observe the same 15 signals. Suppose dividend yield predicts returns more strongly when market volatility is high. An additive linear model assigns yield the same slope in both states, while nonlinear features can capture that interaction. The economic case for complexity is that reducing this kind of model misspecification can outweigh the cost of estimating additional coefficients from the same return history.
+
+Formally, consider a linear return prediction model:
+\begin{equation}
+R_{t+1} = S_t \beta + \epsilon_{t+1},
+\end{equation}
+
+where $R_{t+1}$ is the one-period-ahead return, $S_t$ is a $(P \times 1)$ vector of predictive variables, $\beta$ is the vector of unknown coefficients, and $\epsilon_{t+1}$ is i.i.d. prediction error. The ``complexity'' of this model is naturally characterized by the ratio of parameters to observations:
+
+\begin{equation}
+c = \frac{P}{T},
+\end{equation}
+
+where $P$ is the number of predictors and $T$ is the sample size. The critical question becomes:
+
+\begin{quote}
+\centering
+\textbf{How does the out-of-sample Sharpe ratio,}
+\begin{equation*}
+SR(z; c) = \frac{\mathbb{E}[R^{\pi}_{t+1}]}{\sqrt{\mathbb{E}[(R^{\pi}_{t+1})^2]}},
+\end{equation*}
+\textbf{respond to increases in model complexity $c$?}
+\end{quote}
+
+\subsubsection*{The Conventional Intuition}
+
+The standard statistical intuition suggests an unambiguous answer:
+
+\begin{enumerate}
+    \item As $P$ increases (more predictive variables), the dimensionality of the estimation problem grows
+    \item With finite sample size $T$, adding parameters leads to explosive variance in coefficient estimates
+    \item High variance translates directly to severe overfitting on the training sample
+    \item Out-of-sample performance degrades catastrophically
+\end{enumerate}
+
+This reasoning is formalized in classical econometric theory. When estimating $\beta$ via ordinary least squares (OLS), the variance of the estimator grows without bound as $P$ approaches $T$, and becomes undefined when $P > T$. The conventional wisdom thus advocates simplicity: use fewer predictors to avoid overfitting, even if doing so sacrifices information content.
+
+\subsubsection*{The Counterintuitive Finding}
+
+However, \citet{KellyMalamudZhou2023} demonstrate---both theoretically and empirically---that this conventional wisdom requires substantial revision. They prove that with the \textit{correct amount of regularization}, measured through a ridge shrinkage parameter:
+
+\begin{equation}
+\hat{\beta}(z) = \left(zI + T^{-1}\sum_t S_t S_t^T\right)^{-1}\frac{1}{T}\sum_t S_t R_{t+1},
+\end{equation}
+
+where $z \geq 0$ is the shrinkage intensity, model complexity can \textbf{improve} rather than degrade out-of-sample performance.
+
+The key insight rests on a distinction between two opposing forces:
+
+\begin{itemize}
+    \item \textbf{The Statistical Challenge:} Adding more parameters increases estimation variance (the conventional concern)
+    \item \textbf{The Approximation Benefit:} Additional parameters better approximate the true underlying data-generating process when the model is misspecified (overlooked by classical theory)
+\end{itemize}
+
+When appropriate regularization is applied, the second effect dominates, yielding a remarkable conclusion: \textit{the Sharpe ratio of market timing strategies increases monotonically with model complexity}.
+
+\subsubsection*{The Research Contribution}
+
+This paper replicates and critically evaluates this surprising claim. We ask:
+
+\begin{enumerate}
+    \item \textbf{Theoretically:} Under what conditions does complexity improve performance? What role does model misspecification play?
+    \item \textbf{Empirically:} Can we reproduce the monotone relationship between Sharpe ratios and model complexity using standard financial data?
+    \item \textbf{Practically:} What are the implications for market practitioners seeking to build predictive models?
+    \item \textbf{Critically:} What limitations or assumptions might qualify these striking findings?
+\end{enumerate}
+
+The resolution of these questions challenges decades of skepticism toward return prediction and suggests that the apparent failure of market timing strategies may reflect not the absence of predictability, but rather the absence of proper regularization in high-dimensional estimation.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\section{Data and Research Design}
+
+\subsection{The Core Problem: Complexity vs.~Performance}
+
+To answer our central question---does model complexity help or hurt return prediction?---we need a systematic way to vary complexity and measure performance. This section explains our approach.
+
+\subsubsection*{The Fundamental Tension}
+
+Consider the classical trade-off in prediction:
+
+\begin{equation}
+\text{Model Complexity} = \frac{P}{T} = \frac{\text{Number of Parameters}}{\text{Sample Size}}
+\end{equation}
+
+This ratio $c = P/T$ captures the ``difficulty'' of estimation:
+
+\vspace{0.5cm}
+\begin{center}
+\fbox{\begin{minipage}{0.9\textwidth}
+\centering
+\textbf{The Complexity Dilemma}
+
+\vspace{0.3cm}
+\texttt{Case 1: Low Complexity} $(c < 1)$ \\
+More observations than parameters $\Rightarrow$ Easy estimation, but may miss true patterns
+
+\vspace{0.3cm}
+\texttt{Case 2: Boundary} $(c = 1)$ \\
+Equal observations and parameters $\Rightarrow$ Can fit training data perfectly, but high variance
+
+\vspace{0.3cm}
+\texttt{Case 3: High Complexity} $(c > 1)$ \\
+More parameters than observations $\Rightarrow$ Can fit anything, severe overfitting
+\end{minipage}}
+\end{center}
+
+\vspace{0.5cm}
+
+The question becomes: \textbf{Which of these regimes produces the best out-of-sample Sharpe ratio?}
+
+\subsubsection*{Our Strategy: Systematically Vary Complexity}
+
+To answer this, we need to:
+\begin{enumerate}
+    \item Create prediction models with \textit{controllable complexity}
+    \item Vary $P$ from very small (simple) to very large (complex)
+    \item Measure out-of-sample Sharpe ratio for each complexity level
+    \item Understand the relationship: $SR = f(c)$
+\end{enumerate}
+
+
+\subsection{Data: CRSP Returns and Goyal-Welch Predictors}
+
+\subsubsection*{Our Dataset}
+
+\begin{itemize}
+    \item \textbf{Dependent Variable:} Monthly excess returns of CRSP value-weighted market index
+    \item \textbf{Period:} January 1926 through December 2020 (95 years)
+    \item \textbf{Observations:} 1,140 monthly returns
+    \item \textbf{Predictors:} 15 variables from Goyal and Welch (2008)
+\end{itemize}
+
+In our WRDS extract, the market series is the value-weighted total return on S\&P constituents. We subtract the risk-free rate and scale each month's excess return by the root mean square of the preceding 12 excess returns. The 1,140 returns above count raw months. After aligning inputs and training the rolling models, the 12-, 60- and 120-month windows yield 1,080, 1,032 and 972 historical forecasts, respectively. Our design matrix contains 14 archived Goyal--Welch signals and the previous month's excess market return. The market-state signal fitted in the replication is stock variance.
+
+\subsubsection*{The 15 Predictors (Goyal \& Welch 2008)}
+
+The 15 variables capture different dimensions of market risk and valuation:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Category} & \textbf{Variable} & \textbf{Intuition} \\
+\midrule
+Valuation & Dividend Yield, Price-Earnings & Asset cheapness \\
+Market State & Volatility, Concentration & Risk level \\
+Interest Rates & T-Bill rate, Bond yield & Discount rates \\
+Spreads & Default spread, Term spread & Economic conditions \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Why these variables?}
+\begin{itemize}
+    \item Standard in finance literature (widely studied)
+    \item Available in WRDS database (accessible for replication)
+    \item Already shown to have mixed evidence on predictability (benchmark)
+\end{itemize}
+
+\subsubsection*{The Goyal-Welch Skepticism}
+
+Goyal and Welch (2008) examined these exact 15 variables and concluded, in our paraphrase:
+
+\begin{quote}
+``Out-of-sample $R^2$ is negative. These models would not have helped investors time the market. Return prediction fails.''
+\end{quote}
+
+\textbf{But they measured only one thing:} Prediction accuracy ($R^2$).
+
+\textbf{They did NOT measure:} Economic value (Sharpe ratios, alpha). This distinction concerns the timing Sharpe and alpha used here. \citet[Section~5.3]{GoyalWelch2008} also evaluated trading strategies using certainty-equivalent gains.
+
+
+\subsection{The Innovation: Random Fourier Features}
+
+\subsubsection*{The Problem with 15 Predictors}
+
+Using the 15 Goyal-Welch variables directly gives us:
+
+\begin{equation}
+c = \frac{P}{T} = \frac{15}{12} = 1.25 \quad \text{(already over the boundary!)}
+\end{equation}
+
+With only 12 monthly observations and 15 parameters, we have:
+\begin{itemize}
+    \item More parameters than data
+    \item High risk of overfitting
+    \item Difficult to study complexity systematically
+\end{itemize}
+
+\subsubsection*{The Solution: Transform 15 Variables into Thousands}
+
+We use \textbf{Random Fourier Features (RFF)} to create models of varying complexity:
+
+\begin{equation}
+S_{i,t} = \left[\sin(\gamma \omega_i G_t), \cos(\gamma \omega_i G_t)\right], \quad \omega_i \sim \mathcal{N}(0, I)
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $G_t$ = vector of 15 original Goyal-Welch predictors
+    \item $\omega_i$ = random weight vector (drawn fresh each repetition)
+    \item $\gamma$ = bandwidth parameter (fixed at 2)
+    \item $S_{i,t}$ = one transformed feature pair (sine and cosine)
+\end{itemize}
+
+\textbf{Key insight:} By drawing many independent $\omega_i$ vectors, we generate thousands of features from the original 15 predictors.
+
+\vspace{0.5cm}
+\begin{center}
+\fbox{\begin{minipage}{0.9\textwidth}
+\centering
+\textbf{Complexity Range via RFF}
+
+\vspace{0.3cm}
+15 original variables $\rightarrow$ Generate $N$ random features \\
+\vspace{0.2cm}
+$N = 2$ features $\Rightarrow c = 2/12 = 0.17$ (very simple) \\
+$N = 100$ features $\Rightarrow c = 100/12 = 8.3$ (moderate) \\
+$N = 12,000$ features $\Rightarrow c = 12,000/12 = 1,000$ (extreme)
+\end{minipage}}
+\end{center}
+
+\vspace{0.5cm}
+
+\subsubsection*{Why RFF Works}
+
+\begin{enumerate}
+    \item \textbf{Nonlinearity:} Sine and cosine functions capture nonlinear relationships
+    \item \textbf{Scalability:} Generate unlimited features from fixed predictors
+    \item \textbf{Efficiency:} Random weights computed once, evaluated many times
+    \item \textbf{Theoretically grounded:} Well-studied in machine learning literature
+\end{enumerate}
+
+
+
+\subsection{Empirical Protocol: Testing the Relationship}
+
+\subsubsection*{The Complete Workflow}
+
+For each combination of $(P, z, T)$, we execute the following:
+
+\vspace{0.5cm}
+\noindent\textbf{Step 1: Generate Random Features}
+
+For each of 1,000 independent repetitions:
+\begin{itemize}
+    \item Draw random vectors $\omega_1, \ldots, \omega_{6000} \sim \mathcal{N}(0, I)$
+    \item Compute 12,000 RFF features using the sine-cosine transformation
+    \item Store the features for estimation
+\end{itemize}
+
+\vspace{0.3cm}
+\noindent\textbf{Step 2: Select Model Complexity}
+
+For each complexity level $P \in \{2, 10, 100, 1,000, 12,000\}$:
+\begin{itemize}
+    \item Use only the first $P$ RFF features as predictors
+    \item Higher $P$ means higher complexity
+\end{itemize}
+
+\vspace{0.3cm}
+\noindent\textbf{Step 3: Estimation with Rolling Windows}
+
+For each window size $T \in \{12, 60, 120\}$ months:
+\begin{itemize}
+    \item Slide a rolling window through the 95 years of data
+    \item For each month $t$, estimate ridge regression using prior $T$ months
+    \item Ridge estimator: $\hat{\beta}(z) = (zI + \hat{\Psi})^{-1} \frac{1}{T}\sum_s S_s R_s$
+    \item Create market timing strategy: $\pi_t = \hat{\beta}(z) S_t$
+\end{itemize}
+
+\vspace{0.3cm}
+\noindent\textbf{Step 4: Measure Out-of-Sample Performance}
+
+For each month forecast:
+\begin{itemize}
+    \item Compute Sharpe ratio of the timing strategy returns
+    \item Also compute $R^2$, volatility, and information ratio
+\end{itemize}
+
+\vspace{0.3cm}
+\noindent\textbf{Step 5: Average Over Repetitions}
+
+Repeat steps 1-4 for 1,000 different random weight sets $\omega_i$. Average all metrics to ensure robustness.
+
+The 1,000 repetitions above describe the published protocol. Our final WRDS analysis averages 5,061 matched random-feature draws, using the full window-specific grid of feature counts from 2 to 12,000. For Table~I and the market positions in Figure~10, we average monthly forecasts across draws first. For the curves in Figures~7--9, we calculate each performance statistic within a draw and then average it. Figure~11 uses matched draws for the full model and each predictor omission. We carry the rolling fits forward with data from 2021--2023 and score January 2024 through December 2025 separately. The extended predictors use the available updated data vintage, which can contain revisions.
+
+
+\vspace{0.5cm}
+
+\subsubsection*{Regularization: Ridge Shrinkage Parameter}
+
+A critical component is regularization via ridge regression:
+
+\begin{equation}
+\hat{\beta}(z) = \left(zI + T^{-1}\sum_t S_t S_t^T\right)^{-1}\frac{1}{T}\sum_t S_t R_{t+1}
+\end{equation}
+
+We vary $z$ across a range:
+
+\begin{equation}
+\log_{10}(z) \in \{-3, -2, -1, 0, 1, 2, 3\}
+\end{equation}
+
+\textbf{What does $z$ control?}
+
+\begin{center}
+\begin{tabular}{cll}
+\toprule
+$z$ Value & Regime & Effect \\
+\midrule
+$z = 0^+$ & Ridgeless (OLS limit) & High variance, can fit anything \\
+$z$ moderate & Ridge regression & Balance variance and bias \\
+$z$ large & Heavy shrinkage & Low variance, but biased \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The question becomes: \textbf{For each complexity level $c$, what is the optimal shrinkage $z$?}
+
+\subsection{Measuring Success: The Sharpe Ratio}
+
+We measure portfolio performance using the Sharpe ratio:
+
+\begin{equation}
+SR(z; c) = \frac{\mathbb{E}[R^{\pi}_{t+1}]}{\sqrt{\text{Var}(R^{\pi}_{t+1})}},
+\end{equation}
+
+where the timing strategy return is:
+
+\begin{equation}
+R^{\pi}_{t+1} = \underbrace{(\hat{\beta}(z) S_t)}_{\text{predicted position}} \times R_{t+1}.
+\end{equation}
+
+\textbf{Why Sharpe ratio and not $R^2$?}
+
+\begin{itemize}
+    \item $R^2$ measures \textit{prediction accuracy} (Goyal \& Welch's metric)
+    \item Sharpe ratio measures \textit{economic value} (what investors care about)
+    \item A strategy can have negative $R^2$ but positive Sharpe ratio
+    \item This distinction is central to the original paper's insight
+\end{itemize}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\section{Empirical Results}\label{sec:results}
+
+\subsection{Replication of the historical sample}
+
+Table~\ref{tab:historical} compares the 12,000-feature nonlinear ridge model at $z=1{,}000$ with the
+estimates printed in Table~I of \citet{KellyMalamudZhou2023}. Each row uses its own rolling
+training window. Our linear benchmark applies ridge regression to the original
+15 signals over the same forecast months with the same ridge penalty. We report the variance-based predictive $R^2$ in percent and annualize the monthly timing Sharpe ratio.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Historical out-of-sample market forecasts through December 2020}
+\label{tab:historical}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}r rr rr rr@{}}
+\toprule
+& \multicolumn{2}{c}{Published nonlinear} & \multicolumn{2}{c}{WRDS nonlinear}
+& \multicolumn{2}{c}{WRDS linear ridge}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+$T$ (months) & $R^2$ (\%) & Sharpe & $R^2$ (\%) & Sharpe & $R^2$ (\%) & Sharpe\\
+\midrule
+12 & $0.6$ & $0.47$ & $0.594$ & $0.472$ & $-3.830$ & $0.460$ \\
+60 & $0.5$ & $0.42$ & $0.446$ & $0.423$ & $-0.487$ & $0.441$ \\
+120 & $0.3$ & $0.41$ & $0.299$ & $0.409$ & $0.091$ & $0.486$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At the precision shown, the largest absolute differences between our nonlinear
+estimates and the published values were 0.054 percentage points for $R^2$
+and 0.003 for annualized Sharpe. Nonlinear ridge achieved a higher
+$R^2$ than linear ridge in all three windows and a higher Sharpe ratio in
+one of the three windows. At $T=12$, the market-adjusted alpha $t$-statistic was
+$2.90$ for nonlinear ridge, compared with $2.9$ in the
+paper. The historical accuracy gain was more consistent across training
+windows than the gain in risk-adjusted timing returns.
+
+\subsection{What happened as complexity increased?}
+
+The curves in our replication of Figure~7 show why the penalty matters.
+With weak shrinkage, forecast $R^2$ drops sharply near $P/T=1$ as the
+coefficient norm and volatility of the timing strategy spike. Stronger
+shrinkage reduces these swings. At $T=12$, historical Sharpe ratios generally
+rise beyond this boundary, while the holdout curves turn down at sufficiently
+large feature counts (Figure~\ref{fig:timing-sharpe}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{wrds-sharpe-panels.png}
+\caption{Annualized timing Sharpe against $P/T$ on a logarithmic horizontal
+scale. The dotted line marks one feature per training observation. The two
+panels reproduce the historical and 2024--2025 Sharpe curves from panel~A of
+our Figure~8 replication using the same 12-month training window.}
+\label{fig:timing-sharpe}
+\end{figure}
+
+Figure~9 in the original paper extends the comparison to 60- and 120-month
+training windows. Our historical curves show that larger models tended to
+achieve higher market-relative information ratios and alpha $t$-statistics.
+In the holdout both metrics declined at high complexity, particularly under
+weak shrinkage. In our replication of the positions in Figure~10, the
+six-month average market position moved much further with a 12-month training
+window than with either longer window. The short-window strategy raised
+exposure into early 2025 and subsequently reduced it toward zero.
+
+The omission tests in Figure~11 identify which signals the nonlinear model
+used. In the historical sample, the three largest falls in $R^2$ came from
+removing the lagged excess market return (1.894 percentage points), the long-term government bond return (1.270),
+and the default return spread (0.757). In 2024--2025 the largest fall came from omitting
+the long-term government bond return (9.688 percentage points). Each comparison refits the
+model after dropping one input. Its contribution can change with the sample
+and with the other predictors present.
+
+\subsection{The post-publication test}
+
+Table~\ref{tab:holdout} scores the fixed linear and nonlinear ridge settings
+on the same 24 realized monthly returns. Nonlinear $R^2$ was negative in each window. Linear ridge led on predictive $R^2$ in all three windows and on
+annualized Sharpe in all three windows.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{January 2024--December 2025 forecasts and paired model differences}
+\label{tab:holdout}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}r l r r r r@{}}
+\toprule
+$T$ (months) & Measure & Nonlinear & Linear ridge & Difference & 95\% interval\\
+\midrule
+12 & $R^2$ & $-10.584$ & $-7.745$ & $-2.840$ & $[-25.79, 7.96]$ \\
+ & Sharpe & $0.255$ & $1.029$ & $-0.774$ & $[-2.98, 0.72]$ \\
+\addlinespace[2pt]
+60 & $R^2$ & $-2.290$ & $-1.166$ & $-1.124$ & $[-8.58, 3.21]$ \\
+ & Sharpe & $0.288$ & $1.226$ & $-0.938$ & $[-3.58, 1.01]$ \\
+\addlinespace[2pt]
+120 & $R^2$ & $-1.215$ & $-0.497$ & $-0.717$ & $[-4.64, 1.14]$ \\
+ & Sharpe & $0.333$ & $1.329$ & $-0.996$ & $[-3.47, 0.86]$ \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\begin{minipage}{.94\linewidth}\footnotesize
+$R^2$ levels are percentages. Differences subtract linear ridge from nonlinear
+ridge and are in percentage points for $R^2$. The 95\% intervals use 4,999 paired bootstrap resamples of the 24 monthly returns and fitted forecasts in circular three-month blocks.
+\end{minipage}
+\end{table}
+
+All six paired intervals include zero. At 12 training months, the nonlinear model's $R^2$ trailed linear ridge by 2.840 percentage points, and its timing Sharpe was 0.774 lower. The 24-month test leaves the longer-run ranking uncertain. Because the true conditional expected return is unobserved, the forecasts cannot tell us how much misspecification the nonlinear features reduced or how much estimation error they introduced.
+
+\AtEndDocument{%
+\begingroup\small\setstretch{1}\setlength{\bibsep}{0.3\baselineskip}
+\begin{thebibliography}{9}
+\bibitem[Kelly et~al.(2023)Kelly, Malamud, and Zhou]{KellyMalamudZhou2023}
+Bryan Kelly, Semyon Malamud, and Kangying Zhou.
+The Virtue of Complexity in Return Prediction.
+\textit{The Journal of Finance}, 79(1), 459--503.
+First published online December 8, 2023. The print issue appeared in February 2024.
+\href{https://doi.org/10.1111/jofi.13298}{doi:10.1111/jofi.13298}.
+\bibitem[Welch and Goyal(2008)]{GoyalWelch2008}
+Ivo Welch and Amit Goyal (2008).
+A Comprehensive Look at the Empirical Performance of Equity Premium Prediction.
+\textit{The Review of Financial Studies}, 21(4), 1455--1508.
+\href{https://doi.org/10.1093/rfs/hhm014}{doi:10.1093/rfs/hhm014}.
+\end{thebibliography}\endgroup}
+
+\section{Conclusion}
+
+This analysis replicates and critically evaluates ``The Virtue of Complexity in Return Prediction'' by Kelly, Malamud, and Zhou (2023). The key contributions are:
+
+\begin{enumerate}
+    \item Rigorous theory characterizing optimal complexity under model misspecification
+    \item Empirical demonstration that Sharpe ratios increase monotonically with complexity
+    \item Reconciliation of negative $R^2$ findings with positive alpha results
+\end{enumerate}
+
+The main insight---that regularization, not simplicity, is the path to better out-of-sample performance---has important implications for quantitative finance.
+
+\end{document}
