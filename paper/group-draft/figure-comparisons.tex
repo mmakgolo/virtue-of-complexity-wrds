@@ -1,0 +1,38 @@
+% These five local figures pair the original journal exhibits with the WRDS results.
+\begingroup
+\newcommand{\wrdscomparison}[5]{%
+  \begin{figure}[!htbp]
+  \centering
+  \caption{#3 (journal Figure~#1).}\label{#2}
+  \begin{minipage}{\linewidth}
+  \setstretch{1.06}
+  \centering
+  \medskip
+  {\small\textbf{Published historical sample}}\par\smallskip
+  \includegraphics[width=.90\linewidth,height=.355\textheight,keepaspectratio]{figures/journal-#1.png}\par
+  \medskip
+  {\small\textbf{WRDS replication through 2020 and 2024--2025 holdout}}\par\smallskip
+  \includegraphics[width=\linewidth,height=.36\textheight,keepaspectratio]{figures/wrds-#1.pdf}\par
+  \medskip
+  \raggedright\small #5\par
+  \smallskip\footnotesize Original figure from \citet{KellyMalamudZhou2023}, p.~#4,
+  reproduced under \href{https://creativecommons.org/licenses/by-nc-nd/4.0/}{CC BY-NC-ND 4.0}.
+  \end{minipage}
+  \end{figure}
+  \clearpage}
+
+\wrdscomparison{7}{fig:accuracy-risk}{Forecast accuracy and timing risk}{490}{%
+At each feature count, the 12-month model uses seven ridge penalties. Panels A--D show predictive $R^2$, the coefficient norm (squared in the WRDS plot), mean monthly timing return, and monthly timing volatility. The journal plots $R^2$ as a fraction on a truncated vertical scale. The WRDS panel shows percent over the full range. Its horizontal axis is logarithmic, and the dotted line marks $P=T$.}
+
+\wrdscomparison{8}{fig:timing-sharpe}{Market timing with 12 months of training}{491}{%
+Panels A--D show the annualized timing Sharpe ratio, monthly market alpha, annualized information ratio, and market-alpha $t$-statistic. Each curve holds the ridge penalty fixed as the number of features increases. The journal uses a broken horizontal axis. The WRDS panels show the full feature grid on a logarithmic scale.}
+
+\wrdscomparison{9}{fig:long-windows}{Market timing with longer training windows}{492}{%
+Panels A and B give the market-relative information ratio and market-alpha $t$-statistic using 60 months of training. Panels C and D repeat the comparison using 120 months. In the WRDS panels the dotted line marks one feature per training observation.}
+
+\wrdscomparison{10}{fig:positions}{Monthly market positions}{493}{%
+Each line is a six-month trailing average of the market position from the 12-, 60- or 120-month nonlinear model. Positive values indicate a long market position. The shaded historical periods mark NBER recessions. The holdout panel shows the same forecasting rule applied to later dates.}
+
+\wrdscomparison{11}{fig:importance}{Variable importance}{496}{%
+Each predictor is omitted in turn and the 12-month nonlinear model is refitted. In the published figure, blue bars show the change in predictive $R^2$ (left axis) and the red line shows the change in timing Sharpe (right axis). A positive WRDS value means performance fell when the predictor was removed. Dropping lagged market excess return (\texttt{lag\_excess}) cost the most $R^2$ through 2020. Dropping the long-term government bond return (\texttt{ltr}) cost the most in the holdout.}
+\endgroup

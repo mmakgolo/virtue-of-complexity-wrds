@@ -354,7 +354,7 @@ For each month forecast:
 
 Repeat steps 1-4 for 1,000 different random weight sets $\omega_i$. Average all metrics to ensure robustness.
 
-The 1,000 repetitions above describe the published protocol. Our final WRDS analysis averages 5,061 matched random-feature draws, using the full window-specific grid of feature counts from 2 to 12,000. For Table~I and the market positions in Figure~10, we average monthly forecasts across draws first. For the curves in Figures~7--9, we calculate each performance statistic within a draw and then average it. Figure~11 uses matched draws for the full model and each predictor omission. We carry the rolling fits forward with data from 2021--2023 and score January 2024 through December 2025 separately. The extended predictors use the available updated data vintage, which can contain revisions.
+The 1,000 repetitions above describe the published protocol. Our final WRDS analysis averages 5,061 matched random-feature draws, using the full window-specific grid of feature counts from 2 to 12,000. For the replication of the journal's Table~I and the market positions in Figure~\ref{fig:positions} of this draft, we average monthly forecasts across draws first. For the curves in Figures~\ref{fig:accuracy-risk}--\ref{fig:long-windows}, we calculate each performance statistic within a draw and then average it. Figure~\ref{fig:importance} uses matched draws for the full model and each predictor omission. We carry the rolling fits forward with data from 2021--2023 and score January 2024 through December 2025 separately. The extended predictors use the available updated data vintage, which can contain revisions.
 
 
 \vspace{0.5cm}
@@ -466,34 +466,24 @@ windows than the gain in risk-adjusted timing returns.
 
 \subsection{What happened as complexity increased?}
 
-The curves in our replication of Figure~7 show why the penalty matters.
+Figures~\ref{fig:accuracy-risk}--\ref{fig:importance} of this draft (pp.~\pageref{fig:accuracy-risk}--\pageref{fig:importance}) pair the journal's Figures~7--11 with their WRDS replications and the 2024--2025 test.
+Figure~\ref{fig:accuracy-risk} (p.~\pageref{fig:accuracy-risk}) shows why the penalty matters.
 With weak shrinkage, forecast $R^2$ drops sharply near $P/T=1$ as the
 coefficient norm and volatility of the timing strategy spike. Stronger
 shrinkage reduces these swings. At $T=12$, historical Sharpe ratios generally
 rise beyond this boundary, while the holdout curves turn down at sufficiently
-large feature counts (Figure~\ref{fig:timing-sharpe}).
+large feature counts (Figure~\ref{fig:timing-sharpe}, p.~\pageref{fig:timing-sharpe}).
 
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=\linewidth]{wrds-sharpe-panels.png}
-\caption{Annualized timing Sharpe against $P/T$ on a logarithmic horizontal
-scale. The dotted line marks one feature per training observation. The two
-panels reproduce the historical and 2024--2025 Sharpe curves from panel~A of
-our Figure~8 replication using the same 12-month training window.}
-\label{fig:timing-sharpe}
-\end{figure}
-
-Figure~9 in the original paper extends the comparison to 60- and 120-month
+Figure~\ref{fig:long-windows} (p.~\pageref{fig:long-windows}) extends the comparison to 60- and 120-month
 training windows. Our historical curves show that larger models tended to
 achieve higher market-relative information ratios and alpha $t$-statistics.
 In the holdout both metrics declined at high complexity, particularly under
-weak shrinkage. In our replication of the positions in Figure~10, the
+weak shrinkage. In Figure~\ref{fig:positions} (p.~\pageref{fig:positions}), the
 six-month average market position moved much further with a 12-month training
 window than with either longer window. The short-window strategy raised
 exposure into early 2025 and subsequently reduced it toward zero.
 
-The omission tests in Figure~11 identify which signals the nonlinear model
-used. In the historical sample, the three largest falls in $R^2$ came from
+Figure~\ref{fig:importance} (p.~\pageref{fig:importance}) reproduces the journal's Figure~11 on variable importance. It shows how forecast accuracy and market-timing performance change when we omit one predictor and refit the model. In the historical sample, the three largest falls in $R^2$ came from
 removing the lagged excess market return (1.894 percentage points), the long-term government bond return (1.270),
 and the default return spread (0.757). In 2024--2025 the largest fall came from omitting
 the long-term government bond return (9.688 percentage points). Each comparison refits the
@@ -548,7 +538,9 @@ Ivo Welch and Amit Goyal (2008).
 A Comprehensive Look at the Empirical Performance of Equity Premium Prediction.
 \textit{The Review of Financial Studies}, 21(4), 1455--1508.
 \href{https://doi.org/10.1093/rfs/hhm014}{doi:10.1093/rfs/hhm014}.
-\end{thebibliography}\endgroup}
+\end{thebibliography}\endgroup
+\clearpage
+\input{figure-comparisons}}
 
 \section{Conclusion}
 

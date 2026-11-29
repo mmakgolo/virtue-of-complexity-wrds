@@ -6,7 +6,7 @@ The [Jupyter notebook](Kelly_Malamud_Zhou_WRDS.ipynb), [validation report](Final
 
 The [final Fordham paper](The%20Virtue%20of%20Complexity%20in%20Return%20Prediction%20-%20Final%20-%205061%20Draws.pdf) and [downloadable LaTeX bundle](The%20Virtue%20of%20Complexity%20in%20Return%20Prediction%20-%20Final%20-%205061%20Draws%20-%20LaTeX.zip) capture the 5,061-draw edition. To edit it on GitHub, open the [LaTeX source folder](paper/). The main file is [paper.tex](paper/paper.tex), and the empirical tables and their interpretation are in [results.tex](paper/results.tex). To rebuild locally, run `latexmk -pdf -outdir=build paper.tex` from the `paper` directory.
 
-For the group’s working draft, edit [the manuscript in the group’s original format](paper/group-draft/paper.tex). It incorporates the WRDS tables, figure and holdout analysis before the group’s conclusion. [Read the working PDF](paper/group-draft/group-draft.pdf) or [download the LaTeX project](paper/group-draft/group-draft-latex.zip).
+For the group’s working draft, edit [the manuscript in the group’s original format](paper/group-draft/paper.tex). Its results section links to five figures comparing the journal exhibits with the historical WRDS replication and the 2024–2025 holdout. [Read the working PDF](paper/group-draft/group-draft.pdf) or [download the LaTeX project](paper/group-draft/group-draft-latex.zip).
 
 Across the three training windows, nonlinear ridge attained historical out-of-sample R² of 0.594%, 0.446% and 0.299%, compared with the published 0.6%, 0.5% and 0.3%. In 2024–2025, linear ridge achieved a higher R² and a higher timing Sharpe ratio at each window length. All six 95% intervals for the paired model differences included zero.
 
