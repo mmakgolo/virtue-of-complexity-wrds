@@ -1,0 +1,111 @@
+\section{Empirical Results}\label{sec:results}
+
+\subsection{Replication of the historical sample}
+
+Table~\ref{tab:historical} compares the 12,000-feature model with the nonlinear
+estimates printed in Table~I of \cite{kmz}. Each row uses its own rolling
+training window. Our linear benchmark applies ridge regression to the original
+15 signals over the same forecast months.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Historical out-of-sample market forecasts through December 2020}
+\label{tab:historical}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}r rr rr rr@{}}
+\toprule
+& \multicolumn{2}{c}{Published nonlinear} & \multicolumn{2}{c}{WRDS nonlinear}
+& \multicolumn{2}{c}{WRDS linear ridge}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+$T$ (months) & $R^2$ (\%) & Sharpe & $R^2$ (\%) & Sharpe & $R^2$ (\%) & Sharpe\\
+\midrule
+12 & $0.6$ & $0.47$ & $0.594$ & $0.472$ & $-3.830$ & $0.460$ \\
+60 & $0.5$ & $0.42$ & $0.446$ & $0.423$ & $-0.487$ & $0.441$ \\
+120 & $0.3$ & $0.41$ & $0.299$ & $0.409$ & $0.091$ & $0.486$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At the precision shown, the largest absolute differences between our nonlinear
+estimates and the published values were 0.054 percentage points for $R^2$
+and 0.003 for annualized Sharpe. Nonlinear ridge achieved a higher
+$R^2$ than linear ridge in all three windows and a higher Sharpe ratio in
+one of the three windows. At $T=12$, the market-adjusted alpha $t$-statistic was
+$2.90$ for nonlinear ridge, compared with $2.9$ in the
+paper. The historical accuracy gain was more consistent across training
+windows than the gain in risk-adjusted timing returns.
+
+\subsection{What happened as complexity increased?}
+
+The curves in our replication of Figure~7 show why the penalty matters.
+With weak shrinkage, forecast $R^2$ drops sharply near $P/T=1$ as the
+coefficient norm and volatility of the timing strategy spike. Stronger
+shrinkage reduces these swings. At $T=12$, historical Sharpe ratios generally
+rise beyond this boundary, while the holdout curves turn down at sufficiently
+large feature counts (Figure~\ref{fig:timing-sharpe}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{wrds-sharpe-panels.png}
+\caption{Annualized timing Sharpe against $P/T$ on a logarithmic horizontal
+scale. The dotted line marks one feature per training observation. The two
+panels reproduce the historical and 2024--2025 Sharpe curves from panel~A of
+our Figure~8 replication using the same 12-month training window.}
+\label{fig:timing-sharpe}
+\end{figure}
+
+Figure~9 in the original paper extends the comparison to 60- and 120-month
+training windows. Our historical curves show that larger models tended to
+achieve higher market-relative information ratios and alpha $t$-statistics.
+In the holdout both metrics declined at high complexity, particularly under
+weak shrinkage. In our replication of the positions in Figure~10, the
+six-month average market position moved much further with a 12-month training
+window than with either longer window. The short-window strategy raised
+exposure into early 2025 and subsequently reduced it toward zero.
+
+The omission tests in Figure~11 identify which signals the nonlinear model
+used. In the historical sample, the three largest falls in $R^2$ came from
+removing the lagged excess market return (1.894 percentage points), the long-term government bond return (1.270),
+and the default return spread (0.757). In 2024--2025 the largest fall came from omitting
+the long-term government bond return (9.688 percentage points). Each comparison refits the
+model after dropping one input. Its contribution can change with the sample
+and with the other predictors present.
+
+\subsection{The post-publication test}
+
+Table~\ref{tab:holdout} scores the fixed linear and nonlinear ridge settings
+on the same 24 realized monthly returns. Nonlinear $R^2$ was positive in
+none of the windows. Linear ridge led on predictive $R^2$ in all three windows and on
+annualized Sharpe in all three windows.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{January 2024--December 2025 forecasts and paired model differences}
+\label{tab:holdout}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}r l r r r r@{}}
+\toprule
+$T$ (months) & Measure & Nonlinear & Linear ridge & Difference & 95\% interval\\
+\midrule
+12 & $R^2$ & $-10.584$ & $-7.745$ & $-2.840$ & $[-25.79, 7.96]$ \\
+ & Sharpe & $0.255$ & $1.029$ & $-0.774$ & $[-2.98, 0.72]$ \\
+\addlinespace[2pt]
+60 & $R^2$ & $-2.290$ & $-1.166$ & $-1.124$ & $[-8.58, 3.21]$ \\
+ & Sharpe & $0.288$ & $1.226$ & $-0.938$ & $[-3.58, 1.01]$ \\
+\addlinespace[2pt]
+120 & $R^2$ & $-1.215$ & $-0.497$ & $-0.717$ & $[-4.64, 1.14]$ \\
+ & Sharpe & $0.333$ & $1.329$ & $-0.996$ & $[-3.47, 0.86]$ \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\begin{minipage}{.94\linewidth}\footnotesize
+$R^2$ levels are percentages. Differences subtract linear ridge from nonlinear
+ridge and are in percentage points for $R^2$. Intervals use paired circular
+three-month block resampling of realized returns and fitted positions.
+\end{minipage}
+\end{table}
+
+All six paired intervals include zero. The short test window limits what these results establish
+about a persistent difference in performance. Additional random-feature draws
+reduce simulation variability while leaving the number of realized return
+observations fixed.

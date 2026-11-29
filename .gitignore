@@ -11,6 +11,7 @@ pgpass.conf
 /data/*
 !/data/paper_figures/
 /.deckbuild/
+/paper/build/
 /.chart-data-*/
 /.kmz_run/*
 !/.kmz_run/prelim_report/

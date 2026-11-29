@@ -1,0 +1,48 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,array,graphicx,ragged2e,xcolor}
+\usepackage[a4paper,margin=25.4mm]{geometry}
+\usepackage{microtype,enumitem,placeins}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={The Virtue of Complexity in Return Prediction: A Replication Study and Critical Analysis},pdfauthor={MSQF Group Project, Fordham University}}
+\setlist{itemsep=0.22em,topsep=0.37em}
+\renewcommand{\arraystretch}{1.12}
+\linespread{1.10}
+\raggedbottom
+\newcommand{\DrawCount}{5,061}
+\begin{document}
+\begin{center}
+  \vspace*{1.0cm}
+  {\Large\bfseries The Virtue of Complexity in Return\\[2pt] Prediction\par}
+  \vspace{5pt}
+  {\large A Replication Study and Critical Analysis\par}
+  {\normalsize Based on Kelly, Malamud, and Zhou (2024)\par}
+  \vspace{13pt}
+  {\large MSQF Group Project\par}
+  {\large Fordham University, Gabelli School of Business\par}
+  \vspace{7pt}
+  {November 2026\par}
+  \vspace{3pt}
+  {\small Final WRDS results, \DrawCount{} matched draws\par}
+\end{center}
+
+\begin{abstract}
+This paper replicates and analyzes \emph{The Virtue of Complexity in Return Prediction} by Kelly, Malamud, and Zhou. We ask whether a model with more predictors than training observations can improve forecasts of the U.S. equity market. We reproduce rolling ridge regressions with up to 12,000 random Fourier features using monthly CRSP returns from WRDS. In the historical sample through 2020, the 12-month nonlinear model achieved an annualized timing Sharpe ratio of 0.472 and a predictive $R^2$ of 0.594\%, compared with the published 0.47 and 0.6\%. We then evaluate the same settings on January 2024 through December 2025. Predictive $R^2$ turned negative in all three training windows, and linear ridge earned the higher Sharpe ratio in each. The 24-month sample leaves substantial uncertainty about the relative performance of the two models. The final analysis uses \DrawCount{} matched draws from the 10,000 originally planned.
+\end{abstract}
+
+\input{front}
+\input{methods}
+\clearpage
+\input{results}
+\clearpage
+
+\section{Conclusion}
+This analysis replicates the historical market-timing evidence in Kelly, Malamud, and Zhou (2024). With 12 months of training data, nonlinear ridge improved on the linear forecast. Its market-alpha $t$-statistic fell from 2.90 in the historical sample to $-0.33$ in the 24-month holdout. Training-window choice also mattered for portfolio performance. Nonlinear ridge earned the higher historical Sharpe ratio in the 12-month window. Linear ridge led in the 60- and 120-month windows.
+
+The 2024--2025 test gives a different answer to the question posed in the introduction. Linear ridge had smaller forecast errors under the paper’s variance-based measure and a higher timing Sharpe ratio at each training-window length. All six paired intervals included zero, so these 24 returns do not establish a lasting difference between the models. Further random-feature draws refine the simulation average. Evidence about whether the economic advantage persists requires additional realized returns.
+
+\begin{thebibliography}{9}
+\bibitem{kmz} Kelly, Bryan, Semyon Malamud, and Kangying Zhou (2024). The Virtue of Complexity in Return Prediction. \textit{The Journal of Finance}, 79(1), 459--503. First published online December 8, 2023. \href{https://doi.org/10.1111/jofi.13298}{doi:10.1111/jofi.13298}.
+\bibitem{wg} Welch, Ivo, and Amit Goyal (2008). A Comprehensive Look at the Empirical Performance of Equity Premium Prediction. \textit{The Review of Financial Studies}, 21(4), 1455--1508. \href{https://doi.org/10.1093/rfs/hhm014}{doi:10.1093/rfs/hhm014}.
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,88 @@
+\subsection{CRSP Returns and Goyal--Welch Predictors}
+
+\paragraph{Our dataset.}
+We obtain the monthly value-weighted total return on S\&P constituents from CRSP through WRDS and subtract the monthly risk-free rate. The historical extract covers January 1926 through December 2020. We match the authors' archived predictors beginning in January 1927. After 36 months of initialization, the estimation data begin in January 1930. We divide each month's excess return by the root mean square of the preceding 12 monthly excess returns. This volatility-standardized excess return is the forecast target.
+
+\paragraph{The 15 predictors.}
+Fourteen signals come from the Goyal--Welch data used in the replication archive. The fifteenth is the previous month's CRSP excess market return. All signals are lagged one month relative to the target and divided by their expanding historical standard deviations.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.23\linewidth}p{0.68\linewidth}@{}}
+\toprule
+Category & Variables \\
+\midrule
+Valuation & Dividend--price ratio, dividend yield, earnings--price ratio, dividend payout, book-to-market ratio \\
+Market activity & Stock variance, net equity issuance, lagged market excess return \\
+Interest rates and bonds & Treasury bill rate, long-term government bond yield, long-term government bond return \\
+Spreads & Term spread, default yield spread, default return spread \\
+Prices & Inflation \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{The Goyal--Welch benchmark.}
+Welch and Goyal \cite{wg} examine whether candidate predictors improve on historical-average forecasts out of sample. Using this established set of inputs lets us test whether nonlinear combinations of familiar signals offer predictive value. For the extension, we use the updated Goyal--Welch workbook and CRSP's successor S\&P index file from January 2021 through December 2025. The updated macroeconomic data may include revisions. The holdout therefore evaluates later return dates using the available predictor vintage.
+
+\subsection{The Innovation of Random Fourier Features}
+
+\paragraph{The problem with 15 predictors.}
+Using the 15 variables directly in a 12-month training window gives
+\begin{equation}
+ c=\frac{P}{T}=\frac{15}{12}=1.25.
+\end{equation}
+With one coefficient per signal, the complexity of this linear model is fixed once we choose the training window. Random Fourier features (RFFs) let us vary the number of coefficients while holding the information available to the model fixed.
+
+\paragraph{Transforming 15 variables into thousands.}
+Let $G_t$ contain the standardized signals used to forecast month $t+1$. Within each independent draw, we sample 6,000 Gaussian weight vectors and hold them fixed across months. Each vector produces a pair of nonlinear features,
+\begin{equation}
+ S_{i,t}=\bigl(\cos(\gamma\omega_i^\top G_t),\,\sin(\gamma\omega_i^\top G_t)\bigr),
+ \qquad \omega_i\sim\mathcal N(0,I_{15}),\qquad \gamma=2.
+\end{equation}
+Using the first $P$ features gives nested models. For a 12-month training window, increasing $P$ from 2 to 12,000 raises $c$ from about 0.17 to 1,000. A larger model can combine the same signals in more ways, and the ridge penalty controls the weight assigned to each combination.
+
+\subsection{Empirical Protocol}
+
+\paragraph{The complete workflow.}
+\begin{enumerate}
+\item \textbf{Generate random features and vary complexity.}
+For each draw, use the authors' window-specific grid of even feature counts, from 2 to 12,000. The grid is particularly dense around $P=T$, where the model has about one coefficient per training observation.
+\item \textbf{Estimate with rolling windows.}
+For $T=12,60,120$ months, divide each feature by its standard deviation in the training window. Fit ridge regression to the preceding $T$ signal--return pairs and use the latest signals to forecast the next month. The first historical forecasts are January 1931, January 1935 and January 1940, respectively. The three windows provide 1,080, 1,032 and 972 historical forecasts through December 2020.
+\item \textbf{Extend the forecasts.}
+Keep the model settings fixed and update the rolling fits through 2021--2023. Score January 2024 through December 2025 separately. These are the first 24 complete calendar months after the paper's December 2023 online publication, and all three windows face the same realized returns.
+\item \textbf{Aggregate over repetitions.}
+The published Table~I uses 1,000 random-feature draws for its nonlinear ensemble \cite{kmz}. Our estimates use \DrawCount{} completed draws from a planned 10,000. For Table~I and the positions in Figure~10, average the forecasts across draws each month. For the curves in Figures~7--9, calculate each performance statistic within a draw and then average it across draws. For Figure~11, refit the model after omitting each predictor and compare the full and reduced ensembles using matched draw identifiers.
+\end{enumerate}
+
+\paragraph{The ridge shrinkage parameter.}
+Let $S$ be the $T$-row matrix of scaled training features and $y$ the corresponding standardized excess returns. The ridge estimator is
+\begin{equation}
+ \widehat\beta(z)=\left(zI+\frac{S^\top S}{T}\right)^{-1}\frac{S^\top y}{T},
+ \qquad \log_{10}z\in\{-3,-2,-1,0,1,2,3\}.
+\end{equation}
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.19\linewidth}p{0.70\linewidth}@{}}
+\toprule
+Penalty & Effect on the fitted coefficients \\
+\midrule
+$z\to0^+$ & Approaches the minimum-norm least-squares fit, which can be unstable near $P=T$. \\
+Moderate $z$ & Shrinks coefficients most strongly along directions with little variation in the training sample. \\
+Large $z$ & Pulls coefficients toward zero, reducing the scale of the positions. \\
+\bottomrule
+\end{tabular}
+\end{center}
+For Table~I we compare linear ridgeless regression, linear ridge at $z=1{,}000$ and nonlinear ridge at $P=12{,}000$, $z=1{,}000$. The same specifications carry through to the holdout.
+
+\subsection{Measuring Success}
+
+\paragraph{The Sharpe ratio and forecast accuracy.}
+The forecast $\widehat y_{t+1}$ sets the market position for month $t+1$. The timing return in the paper's standardized units is $r^\pi_{t+1}=\widehat y_{t+1}y_{t+1}$. For each evaluation period we calculate the annualized Sharpe ratio and the paper's variance-based out-of-sample $R^2$,
+\begin{equation}
+ \mathrm{SR}=\sqrt{12}\,\frac{\overline{r^\pi}}{\operatorname{sd}(r^\pi)},
+ \qquad R^2_{\mathrm{OS}}=1-\frac{\operatorname{Var}(y-\widehat y)}{\operatorname{Var}(y)}.
+\end{equation}
+We report $R^2_{\mathrm{OS}}$ in percent. A strategy can have a positive Sharpe ratio even when its forecast errors vary more than the target and its $R^2$ is negative. We also estimate alpha by regressing the timing return on an intercept and the benchmark return.
+
+For the 2024--2025 comparison we compute 95\% percentile intervals for the nonlinear-minus-linear ridge differences in $R^2$ and Sharpe. Each of 4,999 bootstrap resamples draws circular three-month blocks, keeping both fitted forecasts and the realized return together. The intervals are conditional on the fitted forecasts. All draws use the same 24 realized holdout months.

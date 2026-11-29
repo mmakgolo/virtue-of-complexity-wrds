@@ -1,0 +1,91 @@
+\section{Introduction}
+\subsection{The Central Question}
+
+\subsubsection*{The Classical Skepticism}
+
+A fundamental question in quantitative finance concerns the predictability of stock market returns. Can systematic patterns in historical data be exploited to forecast future returns? Welch and Goyal (2008) examined a wide range of proposed equity-premium predictors. Many models that fit historical returns failed to improve on the prevailing historical mean when the authors tested them out of sample. Their evidence makes the choice of benchmark and the dating of a forecast central to a replication.
+
+\subsubsection*{The Machine Learning Perspective}
+
+Machine learning gives us a way to pose a more specific question about model specification.
+\begin{quote}
+\textbf{As we increase the dimensionality of our predictive model, does out-of-sample performance improve or deteriorate?}
+\end{quote}
+
+Formally, consider a linear return prediction model
+\begin{equation}
+ R_{t+1}=S_t^{\mathsf T}\beta+\epsilon_{t+1},
+\end{equation}
+where \(R_{t+1}\) is the one-period-ahead return, \(S_t\) is a \(P\times1\) vector of predictive variables, \(\beta\) is the vector of unknown coefficients, and \(\epsilon_{t+1}\) is the prediction error. The complexity of this model is characterized by the ratio of parameters to observations,
+\begin{equation}
+ c=\frac{P}{T},
+\end{equation}
+where \(P\) is the number of predictors and \(T\) is the training sample size. How does the out-of-sample Sharpe ratio respond to increases in \(c\)? For a strategy with return \(R^\pi_{t+1}\), Kelly, Malamud, and Zhou use the theoretical quantity
+\[
+ \mathrm{SR}(z;c)=
+ \frac{\mathbb E[R^\pi_{t+1}]}{\sqrt{\mathbb E[(R^\pi_{t+1})^2]}}.
+\]
+It ranks strategies in the same order as the conventional Sharpe ratio. Our empirical tables annualize the conventional ratio by multiplying the mean monthly strategy return divided by its monthly standard deviation by \(\sqrt{12}\).
+
+\subsubsection*{The Conventional Intuition}
+
+The standard statistical intuition proceeds in four steps.
+\begin{enumerate}
+ \item As \(P\) increases, the dimensionality of the estimation problem grows.
+ \item With a finite sample of \(T\) observations, adding parameters can increase the variance of coefficient estimates.
+ \item A model with highly variable estimates can fit noise in the training sample.
+ \item The resulting forecasts can perform poorly out of sample.
+\end{enumerate}
+In ordinary least squares, an ill-conditioned predictor matrix can make the estimated coefficients particularly sensitive near \(P=T\). Once \(P>T\), the unconstrained least-squares problem has no unique coefficient vector. This reasoning motivates the familiar preference for fewer predictors, even when that choice sacrifices information.
+
+\subsubsection*{The Counterintuitive Finding}
+
+Kelly, Malamud, and Zhou demonstrate that regularization can change this trade-off. They estimate the coefficients using ridge regression,
+\begin{equation}
+ \widehat\beta(z)=
+ \left(zI+\frac{1}{T}\sum_t S_t S_t^{\mathsf T}\right)^{-1}
+ \frac{1}{T}\sum_t S_t R_{t+1},
+\end{equation}
+where \(z>0\) controls shrinkage. The ridgeless case is obtained as a limit. Two opposing forces matter.
+\begin{itemize}
+ \item \textbf{The statistical challenge.} Adding parameters can increase estimation variance.
+ \item \textbf{The approximation benefit.} Additional features can better approximate the relationship between the original predictors and expected returns when the smaller model is misspecified.
+\end{itemize}
+Appropriate shrinkage can reduce the first cost enough for the second benefit to dominate. The paper derives conditions under which increasing complexity improves a timing strategy's Sharpe ratio. Whether the gain appears in a particular sample, at a particular penalty and training-window length, is an empirical question.
+
+\subsubsection*{The Research Contribution}
+
+This paper replicates and critically evaluates that claim. We ask four questions.
+\begin{enumerate}
+ \item \textbf{Theoretically,} under what conditions does complexity improve performance? What role does model misspecification play?
+ \item \textbf{Empirically,} can we reproduce the relationship between Sharpe ratios and model complexity using the historical data, and does it persist in 2024--2025?
+ \item \textbf{Practically,} what do the results imply for market practitioners choosing between linear and nonlinear forecasts?
+ \item \textbf{Critically,} what limitations or assumptions qualify the findings?
+\end{enumerate}
+
+\section{Data and Research Design}
+\subsection{The Core Problem: Complexity vs.\ Performance}
+
+To answer our central question, we need a systematic way to vary complexity and measure performance.
+
+\subsubsection*{The Fundamental Tension}
+
+Consider the classical trade-off in prediction,
+\begin{equation}
+ \text{Model complexity}=\frac{P}{T}
+ =\frac{\text{Number of parameters}}{\text{Training sample size}}.
+\end{equation}
+This ratio gives rise to three estimation regimes.
+\begin{center}
+\textbf{The Complexity Dilemma}
+\end{center}
+\begin{description}
+ \item[Case 1. Low complexity (\(c<1\)).] There are more observations than parameters. A small model can miss useful patterns.
+ \item[Case 2. Boundary (\(c=1\)).] With equally many observations and parameters, a full-rank model can interpolate the training sample. Estimates can be especially sensitive to noise near this boundary.
+ \item[Case 3. High complexity (\(c>1\)).] There are more parameters than observations. Multiple coefficient vectors can fit the same training outcomes, and shrinkage determines how much weight the model assigns to each direction.
+\end{description}
+\textbf{Which of these regimes produces the best out-of-sample Sharpe ratio?}
+
+\subsubsection*{Our Strategy: Systematically Vary Complexity}
+
+To answer this, we create prediction models with controllable complexity, vary \(P\) from very small to very large, and measure the out-of-sample Sharpe ratio for each complexity level. We repeat this comparison across shrinkage settings and training windows, so the effect of increasing \(P\) can be read at a fixed \(z\) and \(T\).
