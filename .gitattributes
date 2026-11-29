@@ -1,0 +1,11 @@
+# The run fingerprint includes source bytes. Keep those bytes stable across checkouts.
+*.py text eol=lf
+*.mjs text eol=lf
+*.cl text eol=lf
+*.c text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.ipynb text eol=lf
+*.png binary
+*.pdf binary
+*.pptx binary
