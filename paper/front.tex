@@ -3,14 +3,15 @@
 
 \subsubsection*{The Classical Skepticism}
 
-A fundamental question in quantitative finance concerns the predictability of stock market returns. Can systematic patterns in historical data be exploited to forecast future returns? Welch and Goyal (2008) examined a wide range of proposed equity-premium predictors. Many models that fit historical returns failed to improve on the prevailing historical mean when the authors tested them out of sample. Their evidence makes the choice of benchmark and the dating of a forecast central to a replication.
+Welch and Goyal (2008) found that many equity-premium forecasts fitted to historical data failed to beat the prevailing historical mean out of sample. One possible explanation is that the predictors contain little information about future returns. Another is that the forecasting rule is misspecified and misses a relationship present in those same predictors.
 
 \subsubsection*{The Machine Learning Perspective}
 
-Machine learning gives us a way to pose a more specific question about model specification.
+Kelly, Malamud, and Zhou \cite[Section~IV]{kmz} ask what a forecaster gains by allowing a richer relationship between today's signals and next month's expected return.
 \begin{quote}
-\textbf{As we increase the dimensionality of our predictive model, does out-of-sample performance improve or deteriorate?}
+\textbf{When does reducing model misspecification outweigh the cost of estimating more coefficients?}
 \end{quote}
+Suppose, for example, that dividend yield predicts returns more strongly when market volatility is high. An additive linear model assigns dividend yield the same slope in both states. Nonlinear features of those same signals can capture a slope that varies with volatility. Whether the richer forecast improves out of sample depends on how precisely the available return history lets us estimate that relationship.
 
 Formally, consider a linear return prediction model
 \begin{equation}
@@ -36,7 +37,7 @@ The standard statistical intuition proceeds in four steps.
  \item A model with highly variable estimates can fit noise in the training sample.
  \item The resulting forecasts can perform poorly out of sample.
 \end{enumerate}
-In ordinary least squares, an ill-conditioned predictor matrix can make the estimated coefficients particularly sensitive near \(P=T\). Once \(P>T\), the unconstrained least-squares problem has no unique coefficient vector. This reasoning motivates the familiar preference for fewer predictors, even when that choice sacrifices information.
+In ordinary least squares, an ill-conditioned predictor matrix can make the estimated coefficients particularly sensitive near \(P=T\). Once \(P>T\), the unconstrained least-squares problem has no unique coefficient vector. This reasoning motivates the familiar preference for fewer coefficients, even when that choice limits the return patterns the model can represent.
 
 \subsubsection*{The Counterintuitive Finding}
 
@@ -57,7 +58,7 @@ Appropriate shrinkage can reduce the first cost enough for the second benefit to
 
 This paper replicates and critically evaluates that claim. We ask four questions.
 \begin{enumerate}
- \item \textbf{Theoretically,} under what conditions does complexity improve performance? What role does model misspecification play?
+ \item \textbf{Theoretically,} how do the features a model includes and the degree of ridge shrinkage affect the trade-off between approximation error and estimation error?
  \item \textbf{Empirically,} can we reproduce the relationship between Sharpe ratios and model complexity using the historical data, and does it persist in 2024--2025?
  \item \textbf{Practically,} what do the results imply for market practitioners choosing between linear and nonlinear forecasts?
  \item \textbf{Critically,} what limitations or assumptions qualify the findings?
