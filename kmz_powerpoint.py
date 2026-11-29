@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 from pathlib import Path
+import posixpath
 import shutil
 import subprocess
 import sys
@@ -80,8 +81,10 @@ def extract_data(result, inputs, preview):
     nonlinear = "Nonlinear ridge"
     linear = "Linear ridge"
     for w in WINDOWS:
-        headline.append([f"{w} months", *(fixed(f, w, nonlinear, col, p)
-                         for col, p in [("R² (%)", 3), ("Sharpe", 3)] for f in (paper, hist))])
+        headline.append([f"{w} months", fixed(paper, w, nonlinear, "R² (%)", 1),
+                         fixed(hist, w, nonlinear, "R² (%)", 3),
+                         fixed(paper, w, nonlinear, "Sharpe", 2),
+                         fixed(hist, w, nonlinear, "Sharpe", 3)])
         forward.append([f"{w} months", *(fixed(post, w, m, col, p) for col, p in [
                        ("R² (%)", 2), ("Sharpe", 2)] for m in (nonlinear, linear))])
         for measure in ("R² (pp)", "Sharpe"):
@@ -93,11 +96,16 @@ def extract_data(result, inputs, preview):
     full = {}
     for source in SOURCES:
         rows = []
+        precision = (1, 2, 1, 2, 1, 2, 1, 1, 1) if source == SOURCES[0] else (2,) * len(METRICS)
         for w in WINDOWS:
             for m in MODELS:
                 name = {"Linear ridgeless":"Ridgeless", "Linear ridge":"Linear", nonlinear:"Nonlinear"}[m]
                 values = table.loc[(source, w, m)]
-                rows.append([f"{w}m · {name}", *[display_number(values[k], 2) for k in METRICS]])
+                displayed = [display_number(values[k], places) for k, places in zip(METRICS, precision, strict=True)]
+                if source == SOURCES[0] and w == 12 and m == "Linear ridgeless":
+                    # Table I prints a bound; §V.D supplies the uncensored value used in the notebook.
+                    displayed[0] = "<−100"
+                rows.append([f"{w}m · {name}", *displayed])
         full[source] = rows
     gaps = (hist.xs(nonlinear, level=1)-paper.xs(nonlinear, level=1)).abs()
     hold_non = post.xs(nonlinear, level=1)
@@ -164,7 +172,7 @@ def bundled_paths():
     return executable, artifact, skill_tools
 
 
-def package(stage, source, skill_tools, manifest):
+def package(stage, source, skill_tools, manifest, paper):
     """Embed editable chart data and validate the exact PowerPoint queued for publication."""
     sys.path.insert(0,str(skill_tools))
     charts = importlib.import_module("materialize_literal_chart_workbooks")
@@ -197,7 +205,11 @@ def package(stage, source, skill_tools, manifest):
             raise ValueError(f"{script} found {report['findings']}")
     ns = {"p":"http://schemas.openxmlformats.org/presentationml/2006/main",
           "c":"http://schemas.openxmlformats.org/drawingml/2006/chart",
-          "a":"http://schemas.openxmlformats.org/drawingml/2006/main"}
+          "a":"http://schemas.openxmlformats.org/drawingml/2006/main",
+          "r":"http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
+    comparisons = manifest["comparisons"]
+    if sorted(comparisons.values()) != sorted(paper):
+        raise ValueError("The presentation must pair each published figure with its WRDS replication")
     with ZipFile(dest) as file:
         if file.testzip() is not None:
             raise ValueError("Invalid PowerPoint ZIP")
@@ -208,6 +220,24 @@ def package(stage, source, skill_tools, manifest):
                 raise ValueError(f"Slide {idx} is incomplete")
             if len(slide.findall(".//c:chart",ns)) != manifest["charts"].get(str(idx),0):
                 raise ValueError(f"Wrong number of native charts on slide {idx}")
+            if str(idx) in comparisons:
+                number = comparisons[str(idx)]
+                pictures = slide.findall(".//p:pic", ns)
+                charts = [frame for frame in slide.findall(".//p:graphicFrame", ns)
+                          if frame.find(".//c:chart", ns) is not None]
+                if len(pictures) != 1 or not charts:
+                    raise ValueError(f"Figure {number} requires the original art and editable replication charts")
+                picture = pictures[0]
+                embed = picture.find("p:blipFill/a:blip", ns).attrib["{" + ns["r"] + "}embed"]
+                rels = ET.fromstring(file.read(f"ppt/slides/_rels/slide{idx}.xml.rels"))
+                target = next(rel.attrib["Target"] for rel in rels if rel.attrib["Id"] == embed)
+                part = posixpath.normpath(posixpath.join("ppt/slides", target)).lstrip("/")
+                if file.read(part) != Path(paper[number]).read_bytes():
+                    raise ValueError(f"Slide {idx} embeds different artwork from published Figure {number}")
+                box = picture.find("p:spPr/a:xfrm", ns)
+                right = int(box.find("a:off", ns).attrib["x"]) + int(box.find("a:ext", ns).attrib["cx"])
+                if any(int(chart.find("p:xfrm/a:off", ns).attrib["x"]) < right for chart in charts):
+                    raise ValueError(f"Figure {number} and its replication must occupy separate columns")
     return dest
 
 
@@ -236,10 +266,21 @@ def build(preview=False, wait=False, render=False):
         script = ROOT/"kmz_slides.mjs"
         command = [str(node), str(script), str(artifact), str(stage)]
         if render:
-            command.extend(["--render",str(BUILD/("preview-render" if preview else "final-render"))])
+            command.extend(["--render", str(stage/"render")])
         subprocess.run(command,check=True)
         manifest = json.loads((stage/"manifest.json").read_bytes())
-        dest = package(stage,stage/"candidate.pptx",skill_tools,manifest)
+        dest = package(stage,stage/"candidate.pptx",skill_tools,manifest,report["paper"])
+        if render:
+            rendered = BUILD/("preview-render" if preview else "final-render")
+            rendered.mkdir(exist_ok=True)
+            expected = {f"slide-{idx:02d}.png" for idx in range(1, len(manifest["titles"])+1)}
+            if {image.name for image in (stage/"render").glob("slide-*.png")} != expected:
+                raise ValueError("Rendered pages differ from the validated slide count")
+            for name in expected:
+                replace_file(stage/"render"/name, rendered/name)
+            for old in rendered.glob("slide-[0-9][0-9].png"):
+                if old.name not in expected:
+                    old.unlink()
         replace_file(dest,output)
     print(f"{'Preview' if preview else 'Final'} PowerPoint · {report['draws']:,} draws · {output}",
           flush=True)

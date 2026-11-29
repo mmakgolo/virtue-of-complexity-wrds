@@ -1,4 +1,4 @@
-// Render the data captured and verified by kmz_powerpoint.py.
+// Build the seminar slides from the checkpoint verified by kmz_powerpoint.py.
 import fs from "node:fs/promises";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
@@ -6,211 +6,296 @@ const [modulePath,stage,renderFlag,renderPath] = process.argv.slice(2);
 const {Presentation,PresentationFile} = await import(pathToFileURL(modulePath));
 const d = JSON.parse(await fs.readFile(path.join(stage,"data.json"),"utf8"));
 const p = Presentation.create({slideSize:{width:1280,height:720}});
-const c = {bg:"#F8F6F1",dark:"#112F32",ink:"#142E33",accent:"#10665F",muted:"#456365",
-  pale:"#C2DFD4",gold:"#ECE098",white:"#FFFFFF",clay:"#8D4337",grid:"#D9E2DD"};
-const tones = ["#482575","#3D5488","#28778D","#159284","#50A967","#AF8519","#9A6429"];
-const windowColors = [c.accent,c.clay,"#625582"];
-const paper = "Kelly, B., Malamud, S. and Zhou, K. (2024). The Virtue of Complexity in Return Prediction. The Journal of Finance 79, 459–503. https://doi.org/10.1111/jofi.13298";
-const checkpoint = (d.preview?"Interim preview":"Final results")+" · "+d.draws.toLocaleString("en-US")+" matched draws";
-const originalPlan = !d.preview && d.draws<d.plannedDraws ? "Originally planned "+d.plannedDraws.toLocaleString("en-US")+" draws" : "";
-const provenance = "Source notebook: Kelly_Malamud_Zhou_WRDS.ipynb. Input and solver ID "+d.id+". Snapshot "+d.asof+". "+checkpoint+"."+(originalPlan?" "+originalPlan+".":"");
-const manifest = {titles:[],tables:[],charts:{}};
-const sampleLabel = {original:"Original WRDS sample through 2020",post:"January 2024 to December 2025"};
-const num = (v,n=2)=>Number(v).toFixed(n).replace("-","−");
-// Office workbooks retain 15 significant digits. Use a common precision for
-// the editable chart cache and its workbook, well beyond any displayed value.
-const chartData = values=>values.map(value=>Number(value.toPrecision(12)));
-function txt(s,name,value,x,y,w,h,opts={}) {
+const manifest = {titles:[],tables:[],charts:{},comparisons:{}};
+const ink="#20272C",soft="#525F64",accent="#205F77",grid="#D9DFE1",white="#FFFFFF";
+const wash="#EAF2F4",light="#F3F4F2",rule="#A0ADB0";
+const sans="Arial",serif="Georgia";
+// Use the paper's legend order and recognizable line colors on the matched panels.
+const penalties=["0.001","0.01","0.1","1","10","100","1,000"];
+const curveColors=["#2564B3","#D94B22","#DA8C00","#702699","#438516","#3CA5D3","#BC1435"];
+const positionColors=["#276799","#D77A3E","#9B882C"];
+const cite="Kelly, B., Malamud, S. and Zhou, K. (2024). The Virtue of Complexity in Return Prediction. The Journal of Finance, 79, 459–503. https://doi.org/10.1111/jofi.13298";
+const pages={7:490,8:491,9:492,10:493,11:496};
+const windows=[12,60,120];
+const num=(v,n=2)=>Number(v).toFixed(n).replace("-","−");
+const chartData=values=>values.map(v=>Number(v.toPrecision(12)));
+function txt(s,name,value,x,y,w,h,o={}){
   const sh=s.shapes.add({name,geometry:"textbox",position:{left:x,top:y,width:w,height:h},
-    fill:"none",line:{fill:"none",width:0,style:"solid"}});
+    fill:"none",line:{style:"solid",width:0,fill:"none"}});
   sh.text=value;
-  sh.text.style={typeface:opts.font||"Arial",fontSize:opts.size||26,color:opts.color||c.ink,
-    bold:opts.bold||false,alignment:opts.align||"left",verticalAlignment:"top",insets:0,
-    wrap:opts.wrap||"square",autoFit:"none"};
+  sh.text.style={typeface:o.font||sans,fontSize:o.size||24,color:o.color||ink,bold:o.bold||false,
+    alignment:o.align||"left",verticalAlignment:"top",insets:0,autoFit:"none",wrap:o.wrap||"square"};
   return sh;
 }
-function slide(title,sub="",dark=false) {
-  const s=p.slides.add();
-  s.background.fill=dark?c.dark:c.bg;
-  manifest.titles.push(title);
-  if(dark){
-    txt(s,"Title",title,66,174,1150,228,{font:"Georgia",size:80,color:c.white});
-  } else {
-    txt(s,"Title",title,64,42,1160,65,{font:"Georgia",size:46});
-    if(sub) txt(s,"Subtitle",sub,67,121,1150,67,{size:23,color:c.muted});
-  }
+function line(s,name,x,y,w,color=rule){
+  s.shapes.add({name,geometry:"rect",position:{left:x,top:y,width:w,height:1},
+    fill:color,line:{fill:"none",width:0,style:"solid"}});
+}
+function blank(title){
+  const s=p.slides.add(); s.background.fill=white; manifest.titles.push(title); return s;
+}
+function page(title,context){
+  const s=blank(title);
+  txt(s,"Title",title,53,36,1174,63,{font:serif,size:43});
+  if(context) txt(s,"Context",context,55,106,1170,53,{size:23,color:soft});
   return s;
 }
-function footer(s,detail) {
-  txt(s,"Source",checkpoint+"   ·   "+detail,65,669,1152,30,{size:15,color:c.muted});
+function notes(s,body,source=""){s.speakerNotes.text=body+(source?"\n\n"+source:"");}
+function finding(s,copy,y=612){
+  line(s,"Reading rule",56,y,1167);
+  txt(s,"Interpretation",copy,56,y+13,1166,62,{size:24,font:serif});
 }
-function notes(s,body) {s.speakerNotes.text=body+"\n\n"+paper+"\n\n"+provenance;}
-function table(s,rows,widths,opts={}) {
+function table(s,rows,widths,o={}){
   manifest.tables.push(p.slides.items.length);
-  const y=opts.y??202, hh=opts.hh??48, rh=opts.rh??53;
-  const t=s.tables.add({left:66,top:y,width:1148,height:hh+rh*(rows.length-1),
+  const top=o.top??228,hh=o.hh??48,rh=o.rh??58,left=o.left??56;
+  const t=s.tables.add({left,top,width:widths.reduce((a,b)=>a+b,0),height:hh+rh*(rows.length-1),
     rows:rows.length,columns:widths.length,columnWidths:widths,values:rows});
   t.styleOptions={headerRow:false,bandedRows:false,bandedColumns:false,firstColumn:false};
-  t.borders.assign({style:"solid",fill:c.bg,width:2});
+  t.borders.assign({style:"solid",fill:white,width:1});
   for(let r=0;r<rows.length;r++){
     t.rows[r].height=r?rh:hh;
     for(let k=0;k<widths.length;k++){
-      const ce=t.getCell(r,k);
-      const emph=r>0 && (opts.highlight||[]).includes(k);
-      ce.fill=r===0?c.dark:emph?"#E0EEE8":r%2?"#EEEFE9":"#F7F6F1";
-      ce.text.style={typeface:"Arial",fontSize:r?(opts.body??26):(opts.head??21),
-        color:r===0?c.white:emph?c.accent:c.ink,bold:!r||emph,alignment:k?"center":"left",
-        verticalAlignment:"middle",insets:5,wrap:"none",autoFit:"none"};
+      const cell=t.getCell(r,k),em=(o.our||[]).includes(k);
+      cell.fill=!r?(em?"#D8E7EC":light):(em?"#F0F5F6":white);
+      cell.text.style={typeface:sans,fontSize:r?(o.body??24):(o.head??19),
+        color:em?accent:ink,bold:!r||(r>0&&o.boldOur&&em),alignment:k?"center":"left",
+        verticalAlignment:"middle",insets:4,wrap:"none",autoFit:"none"};
     }
   }
+  return t;
 }
-function registerChart(){const i=p.slides.items.length;manifest.charts[i]=(manifest.charts[i]||0)+1;}
-const axisText={typeface:"Arial",fontSize:15,fill:c.muted};
-function scatter(s,pos,series,colors,xAxis,yAxis={}) {
+function registerChart(){
+  const i=p.slides.items.length;manifest.charts[i]=(manifest.charts[i]||0)+1;
+}
+function scatter(s,pos,series,colors,xAxis,compact=false,yScale={}){
   registerChart();
-  s.charts.add("scatter",{position:pos,
+  const labels={typeface:sans,fontSize:compact?12:15,fill:soft};
+  s.charts.add("scatter",{position:pos,hasLegend:false,
     series:series.map((v,i)=>({name:v.name,xValues:chartData(v.x),values:chartData(v.y),
-      line:{style:"solid",width:1.9,fill:colors[i]},marker:{symbol:"none"}})),
-    scatterOptions:{style:"line"},hasLegend:false,
-    xAxis:{textStyle:axisText,tickLabelPosition:"low",majorGridlines:null,...xAxis},
-    yAxis:{textStyle:axisText,tickLabelPosition:"low",numberFormatCode:"General",
-      majorGridlines:{style:"solid",fill:c.grid,width:.7},...yAxis},
-    chartFill:c.bg,plotAreaFill:c.bg});
+      line:{style:"solid",width:compact?1.6:2,fill:colors[i]},marker:{symbol:"none"}})),
+    scatterOptions:{style:"line"},
+    xAxis:{textStyle:labels,tickLabelPosition:"low",majorGridlines:null,...xAxis},
+    yAxis:{textStyle:labels,tickLabelPosition:"low",numberFormatCode:"General",
+      majorGridlines:{style:"solid",fill:grid,width:.65},...yScale},chartFill:white,plotAreaFill:white});
 }
-async function referenceImage(s,n,x,y,w,h) {
+function sourceLabels(s,n){
+  txt(s,"Published source","Published Figure "+n,56,160,550,35,{size:22,bold:true});
+  txt(s,"Replication source","Our WRDS replication",650,160,574,35,{size:22,bold:true,color:accent});
+  line(s,"Left source rule",56,197,555);
+  line(s,"Right source rule",650,197,574,accent);
+}
+async function originalImage(s,n,x,y,w,h){
   const bytes=await fs.readFile(d.paper[n]);
   const scale=Math.min(w/bytes.readUInt32BE(16),h/bytes.readUInt32BE(20));
   const width=bytes.readUInt32BE(16)*scale,height=bytes.readUInt32BE(20)*scale;
-  s.images.add({blob:bytes,contentType:"image/png",alt:"Published Figure "+n+" from Kelly, Malamud and Zhou",
+  s.images.add({blob:bytes,contentType:"image/png",alt:"Original Figure "+n+" from Kelly, Malamud and Zhou, journal page "+pages[n],
     fit:"contain",position:{left:x+(w-width)/2,top:y+(h-height)/2,width,height}});
+  manifest.comparisons[p.slides.items.length]=n;
 }
-
-{
-  const s=slide("The Virtue of Complexity\nin Return Prediction","",true);
-  txt(s,"Journal","Kelly, Malamud & Zhou   ·   The Journal of Finance, 2024",70,72,1143,45,{size:24,color:c.pale});
-  txt(s,"Subtitle","A WRDS replication and a two-year post-publication test",70,463,1132,79,{size:35,color:c.gold});
-  txt(s,"Status",checkpoint+"   ·   Table I and Figures 7–11",70,originalPlan?594:634,1150,48,{size:21,color:c.pale});
-  if(originalPlan) txt(s,"Original draw budget",originalPlan,70,640,1150,35,{size:19,color:c.pale});
-  notes(s,"The paper studies when a highly parameterized model can recover signals in U.S. market returns. We compare the published diagnostics with the WRDS replication and evaluate the model on a later sample.");
+function penaltyKey(s,x,y,compact=false){
+  const w=compact?565:1130;
+  const left=x+(compact?70:126), item=(w-(left-x))/7;
+  txt(s,"Penalty label","Penalty z",x,y,compact?70:115,25,{size:compact?14:18,bold:true});
+  penalties.forEach((v,i)=>txt(s,"Penalty "+v,v,left+i*item,y,item,25,
+    {color:curveColors[i],bold:true,size:compact?14:18,align:"center"}));
 }
-{
-  const s=slide("Forecasting the U.S. equity market","The paper asks whether a model with more features than observations can improve forecasts when ridge regression shrinks its fitted coefficients.");
-  txt(s,"Signals","15 signals → 12,000 features",65,222,1149,100,{font:"Georgia",size:54,color:c.accent});
-  txt(s,"Model description","The nonlinear model combines the same monthly predictors used by linear ridge. Table I fixes the penalty at 1,000 and trains on rolling windows of 12, 60 or 120 months.",68,325,1140,112,{size:30});
-  txt(s,"Dates","The original tests end in December 2020. The models continue training through 2021–2023. We then score the same 24 return months from January 2024 through December 2025.",68,468,1140,132,{size:27,color:c.muted});
-  footer(s,"Monthly CRSP value-weighted S&P constituent returns from WRDS, including dividends");
-  notes(s,"The target is monthly excess equity return divided by lagged volatility. The 15 signals follow the archive’s lag and dating conventions. Paired sine and cosine transformations use Gaussian weights and bandwidth 2. The first historical return times are January 1931, 1935 or 1940. Updated macro observations follow the paper’s dating convention and may be revised. The newer test therefore evaluates subsequent return dates using the available macro vintage. Source series: WRDS CRSP msp500 and msp500_v2 and the updated Goyal–Welch workbook (https://sites.google.com/view/agoyal145).");
+function windowKey(s,x,y,compact=false){
+  const ww=compact?135:222;
+  windows.forEach((w,i)=>txt(s,"Window "+w,w+" months",x+i*ww,y,ww,28,
+    {size:compact?16:20,bold:true,color:positionColors[i],align:"center"}));
 }
-{
-  const s=slide("The historical comparison with Table I","The nonlinear model uses 12,000 features. Predictive R² measures forecast accuracy. The annualized Sharpe ratio measures the performance of its market-timing strategy.");
-  table(s,[["Training window","Paper R² (%)","WRDS R² (%)","Paper Sharpe","WRDS Sharpe"],...d.headline],[260,218,218,226,226],{y:238,rh:62,hh:60,highlight:[2,4]});
-  txt(s,"Largest gaps","Across the three windows, the largest absolute gaps from the published figures were "+d.r2gap+" percentage points of R² and "+d.srgap+" in Sharpe.",68,524,1142,91,{size:28,bold:true,color:c.accent});
-  footer(s,"Original sample through December 2020");
-  notes(s,"Published values are compared at their printed precision. Extra trailing zeros are shown for alignment. Table I averages model forecasts before evaluating the ensemble. Figures 7–9 average each fitted model’s performance statistics over random-feature draws. These two aggregation methods can yield different numerical results. Full Table I metrics for all models appear later in this presentation.");
+const curveTitles={
+  7:["A   Forecast R² (%)","B   Squared coefficient norm","C   Mean monthly timing return","D   Monthly timing volatility"],
+  8:["A   Annualized Sharpe","B   Monthly market alpha","C   Annualized information ratio","D   Alpha t-statistic"],
+  9:["A   Information ratio, 60 months","B   Alpha t-statistic, 60 months","C   Information ratio, 120 months","D   Alpha t-statistic, 120 months"]
+};
+function curves(s,n,sample,compact){
+  const originX=compact?651:55,originY=compact?210:167;
+  const col=compact?291:597,row=compact?165:193;
+  d.panels[n][sample].forEach((panel,j)=>{
+    const x=originX+(j%2)*col,y=originY+Math.floor(j/2)*row;
+    txt(s,"WRDS panel "+(j+1),curveTitles[n][j],x,y,col-6,26,
+      {size:compact?15:20,bold:true});
+    const series=panel.series.map((v,k)=>({name:"z = "+penalties[k],...v}));
+    // Keep the large interpolation loss visible without a full empty positive half-axis.
+    const values=n===7&&j===0?series.flatMap(v=>v.y):[];
+    const yScale=values.length?{min:Math.floor(Math.min(...values)/500)*500,
+      max:Math.ceil(Math.max(...values)/100)*100,majorUnit:500}:{};
+    scatter(s,{left:x,top:y+(compact?25:32),width:col-(compact?9:32),height:row-(compact?32:43)},
+      series,curveColors,{min:n===9?-2:-1,max:3,majorUnit:1,numberFormatCode:"0"},compact,yScale);
+  });
+  const xx=compact?650:55,legendY=compact?545:564;
+  penaltyKey(s,xx,legendY,compact);
+  txt(s,"WRDS horizontal scale","Horizontal axis is log₁₀(P/T). Zero marks one feature per training month.",
+    xx,legendY+(compact?24:32),compact?572:1155,31,{size:compact?14:17,color:soft});
 }
-
-const figureTitle={7:"Complexity and forecast accuracy",8:"Complexity and market timing",9:"Longer training windows"};
-const curveNotes={
-  7:"The upper panels measure predictive R² and the squared norm of the coefficient vector. The lower panels measure the mean and volatility of monthly timing returns in volatility-standardized units. For each draw, features are nested as P increases.",
-  8:"The first panel reports the annualized timing Sharpe ratio. The remaining panels compare the timing strategy with the market through its monthly regression intercept, annualized information ratio and conventional alpha t-statistic.",
-  9:"Each panel reports either the annualized information ratio against the market or the t-statistic of market alpha. The first row uses 60 training months and the second row uses 120. This setup allows the reader to compare both window lengths at a given feature-to-month ratio."};
-const zLabels=["0.001","0.01","0.1","1","10","100","1,000"];
-for(const n of [7,8,9]){
-  for(const sample of ["original","post"]){
-    const panel=d.panels[n][sample];
-    const low=panel[0].series[0];
-    const atInterpolation=low.x.findIndex(v=>Math.abs(v)<1e-10);
-    const last=a=>a.series.at(-1).y.at(-1);
-    const resultText={
-      7:"With 12 features and 12 training months, R² was "+num(low.y[atInterpolation],1)+"% at z = 0.001.",
-      8:"With 12,000 features and z = 1,000, the 12-month model’s Sharpe was "+num(last(panel[0]))+".",
-      9:"At 12,000 features and z = 1,000, IR was "+num(last(panel[0]))+" (60 months) and "+num(last(panel[2]))+" (120 months)."
-    };
-    const period=sample==="original"?"Through 2020":"2024–2025";
-    const s=slide("Figure "+n+" · "+figureTitle[n],period+"   ·   "+resultText[n]);
-    for(let i=0;i<4;i++){
-      const x=67+(i%2)*579,y=171+Math.floor(i/2)*205;
-      txt(s,"Panel "+(i+1),panel[i].title,x,y,550,32,{size:21,bold:true});
-      const lines=panel[i].series.map((v,j)=>({name:"z = "+zLabels[j],...v}));
-      scatter(s,{left:x+2,top:y+30,width:553,height:168},lines,tones,
-        {min:n===9?-2:-1,max:3,majorUnit:1,numberFormatCode:"0"});
-    }
-    txt(s,"X axis","Horizontal scale · log₁₀(features / training months). Zero marks one feature per observation.",66,586,1164,30,{size:18,color:c.muted});
-    txt(s,"Ridge penalties","Ridge penalty",67,625,150,29,{size:18,bold:true});
-    zLabels.forEach((word,i)=>txt(s,"Legend "+i,word,235+i*132,624,112,27,{color:tones[i],bold:true,size:19,align:"center"}));
-    const first=panel[0].series.at(-1).y.at(-1);
-    footer(s,"Figure "+n+"   ·   "+sampleLabel[sample]);
-    notes(s,curveNotes[n]+" The journal uses a broken horizontal axis. The notebook and these charts cover the full feature grid on a continuous base-10 log scale. A value of 2 means 100 features per training month. Compare the figures at the same P/T values. Each series uses every feature count and one of the seven ridge penalties from 0.001 to 1,000. Individual axes scale to their own units. For 12,000 features and z=1,000, the upper-left panel ends at "+num(first,4)+" in this sample. The original journal artwork appears in the source comparison slides.");
-  }
+function positionChart(s,sample,x,y,w,h){
+  const axis=sample==="original"?{min:1930,max:2021,majorUnit:15,numberFormatCode:"0"}:
+    {min:2024,max:2026,majorUnit:1,numberFormatCode:"0"};
+  scatter(s,{left:x,top:y,width:w,height:h},d.positions[sample],positionColors,axis,false);
 }
-{
-  const s=slide("Figure 10 · Monthly market positions","Each curve shows the trailing six-month average of the ensemble position. The original and post-publication samples use the same forecasting rule.");
-  for(const [i,sample] of ["original","post"].entries()){
-    const x=67+i*583;
-    txt(s,"Sample "+i,sampleLabel[sample],x,202,555,38,{size:22,bold:true});
-    const axis= i ? {min:2024,max:2026,majorUnit:1,numberFormatCode:"0"}:{min:1930,max:2021,majorUnit:15,numberFormatCode:"0"};
-    scatter(s,{left:x,top:245,width:555,height:276},d.positions[sample],windowColors,axis);
-  }
-  txt(s,"Training windows","Training window",68,527,178,32,{size:19,bold:true});
-  ["12 months","60 months","120 months"].forEach((v,i)=>txt(s,"Window "+i,v,260+i*200,527,176,32,{size:20,bold:true,color:windowColors[i]}));
-  const old=d.long_positions.original,post=d.long_positions.post;
-  txt(s,"Position detail","At the 12-month window, the smoothed position was positive in "+num(100*old[0]/old[1],1)+"% of historical months and "+post[0]+" of "+post[1]+" months in 2024–2025.",68,586,1138,60,{size:23,color:c.muted});
-  footer(s,"Ensemble forecasts from the nonlinear ridge model");
-  notes(s,"These are volatility-standardized forecast positions. Moving averages are calculated before slicing the post-publication period. Positive values are long positions. All months are included at their actual dates. Recession shading for the original sample is shown in the notebook and published exhibit. Shading follows NBER business cycle dates, https://www.nber.org/research/data/us-business-cycle-expansions-and-contractions.");
-}
-for(const sample of ["original","post"]){
-  const s=slide("Figure 11 · Which signals affect forecasts?",sampleLabel[sample]+"   ·   Full 12-month model minus the same model refit after dropping one input");
-  const v=d.omissions[sample];
-  for(const [i,[key,title,fill]] of [["r2","Drop in R² (percentage points)",c.accent],["sr","Drop in annualized Sharpe",c.clay]].entries()){
-    const x=65+i*582;
-    txt(s,"Omission heading "+i,title,x,180,552,38,{size:23,bold:true});
+function omissionCharts(s,sample,compact){
+  const v=d.omissions[sample],x0=compact?649:55,col=compact?289:591;
+  const top=compact?218:175,height=compact?310:353;
+  [["r2",compact?"R² change (pp)":"R² change (percentage points)","#447D99"],
+   ["sr","Sharpe change","#A64743"]].forEach(([key,title,color],i)=>{
+    const x=x0+i*col;
+    txt(s,"Omission measure "+i,title,x,top,col-9,34,{size:compact?17:21,bold:true});
     registerChart();
-    s.charts.add("bar",{position:{left:x,top:224,width:565,height:369},categories:[...v.names].reverse(),
-      series:[{name:title,values:chartData([...v[key]].reverse()),fill}],barOptions:{direction:"bar",grouping:"clustered",gapWidth:55},hasLegend:false,
-      xAxis:{textStyle:axisText,majorGridlines:null,tickLabelPosition:"low"},
-      yAxis:{textStyle:axisText,numberFormatCode:"General",majorGridlines:{style:"solid",fill:c.grid,width:.7}},
-      chartFill:c.bg,plotAreaFill:c.bg});
-  }
-  const k=v.r2.indexOf(Math.max(...v.r2));
-  txt(s,"Omission result","The largest R² drop was "+num(v.r2[k])+" percentage points when the model omitted "+v.names[k]+".",67,599,1133,55,{size:23,color:c.muted});
-  footer(s,"15 predictor omissions estimated with paired random features");
-  notes(s,"Positive differences indicate that omitting the variable reduced performance. The paired random weights are identical between the full and omission fits for the included variables. Variables are ordered by original-sample R² importance on both slides. Predictor codes follow Goyal–Welch. Lag_excess is the prior market excess return, ltr the long-term government bond return, and dfr the default return spread. Coefficients from models without the predictor are refit.");
+    const labels={typeface:sans,fontSize:compact?12:15,fill:soft};
+    const valueTicks=compact&&key==="sr"?{
+      min:Math.floor(Math.min(...v.sr)/.05)*.05,
+      max:Math.ceil(Math.max(...v.sr)/.05)*.05,
+      majorUnit:.05,numberFormatCode:"0.00"
+    }:{};
+    s.charts.add("bar",{position:{left:x,top:top+35,width:col-11,height},
+      categories:[...v.names].reverse(),series:[{name:title,values:chartData([...v[key]].reverse()),fill:color}],
+      barOptions:{direction:"bar",grouping:"clustered",gapWidth:57},hasLegend:false,
+      xAxis:{textStyle:labels,majorGridlines:null,tickLabelPosition:"low"},
+      yAxis:{textStyle:labels,numberFormatCode:"General",majorGridlines:{style:"solid",fill:grid,width:.65},...valueTicks},
+      chartFill:white,plotAreaFill:white});
+  });
+}
+const periodNote="Historical estimates end in December 2020. The rolling fits continue through 2021–2023. The later test uses the same 24 monthly returns from January 2024 through December 2025 for each training window.";
+const curvesNote="The paper plots c = P/T on a broken axis. The WRDS charts plot log10(P/T) on a continuous axis, with 0 at P=T. The color order matches each ridge penalty in the published legend. Each curve averages the performance statistic across feature draws.";
+const omissionNote="Drop one predictor, refit the 12-month nonlinear model, and subtract the reduced-model statistic from the full-model statistic. Positive values indicate a loss on omission. Predictor labels follow the Goyal–Welch archive. The same historical ordering is used for both samples.";
+const tableNote="Table I uses forecasts averaged over draws to measure ensemble performance. The curves in Figures 7–9 average draw-level performance statistics. These two summaries can differ.";
+
+{
+  const title="The Virtue of Complexity\nin Return Prediction",s=blank(title);
+  txt(s,"Byline","Bryan Kelly, Semyon Malamud and Kangying Zhou",68,72,1147,44,{size:24});
+  txt(s,"Title",title,64,135,1144,195,{font:serif,size:76});
+  txt(s,"Citation","The Journal of Finance, 2024",70,355,1100,42,{size:24,color:soft});
+  line(s,"Cover rule",70,445,1138);
+  txt(s,"Study scope","A WRDS replication of U.S. market forecasts and a test on 2024–2025 returns",70,472,1120,107,{font:serif,size:35});
+  notes(s,"Kelly, Malamud and Zhou develop a model of the tradeoff between approximating the return process more closely and estimating a larger set of coefficients. This replication checks their empirical exhibits against CRSP monthly equity returns and evaluates later return dates.",cite);
 }
 {
-  const s=slide("Market forecasts in 2024–2025","Both strategies make one forecast each month. Predictive R² uses the variance of forecast errors relative to the variance of realized, volatility-standardized market returns.");
-  table(s,[["Training window","Nonlinear R² (%)","Linear R² (%)","Nonlinear Sharpe","Linear Sharpe"],...d.forward],[225,236,211,253,223],{y:225,hh:63,rh:64,body:30,highlight:[1,3]});
-  txt(s,"Post conclusion","Nonlinear ridge beat linear ridge in "+d.wins["R² (%)"]+" of 3 windows on R² and "+d.wins.Sharpe+" of 3 on timing Sharpe. Nonlinear R² was positive in "+d.positive+" of 3 windows.",66,515,1149,100,{size:28,bold:true,color:c.accent});
-  footer(s,"24 monthly returns from January 2024 through December 2025");
-  notes(s,"A negative predictive R² means the variance of forecast errors exceeds that of the realized standardized target. A negative R² can coexist with a positive timing Sharpe ratio. The historical and forward rows use identical settings. Both models update throughout the holdout with data available under the paper’s dating convention.");
+  const s=page("When does complexity improve a forecast?");
+  txt(s,"Mechanism","Complexity is beneficial when it reduces model misspecification.",56,135,1164,112,{font:serif,size:43,color:accent});
+  txt(s,"Tradeoff","A richer model can capture a return pattern a simpler model misses. That reduction in approximation error must outweigh the cost of estimating more coefficients.",56,260,1132,116,{size:31});
+  line(s,"Method rule",56,405,1166);
+  txt(s,"Model heading","What varies",56,430,543,42,{size:23,bold:true});
+  txt(s,"Model","The same 15 lagged predictors enter linear ridge and a nonlinear model with up to 12,000 random features. Ridge shrinkage controls the fitted coefficients.",56,484,540,160,{size:23});
+  txt(s,"Test heading","What we measure",650,430,555,42,{size:23,bold:true});
+  txt(s,"Test","We fit 12-, 60- and 120-month rolling windows and average "+d.draws.toLocaleString("en-US")+" matched draws. The historical sample ends in 2020. We test the same rules on 2024–2025.",650,484,553,165,{size:23});
+  notes(s,periodNote+" The number of parameters alone does not imply better forecasts. The paper's theoretical mechanism is the tradeoff between reduced approximation error and increased estimation error. The replication measures the performance patterns the theory motivates; it does not directly identify the unknown conditional return function. The forecast target is monthly CRSP S&P constituent excess return scaled by trailing volatility. Predictors use Goyal–Welch data and lagged market excess return. The updated macro vintage may incorporate later revisions. The original budget was "+d.plannedDraws.toLocaleString("en-US")+" draws.",cite);
 }
 {
-  const s=slide("How much can 24 months tell us?","Paired 95% intervals for nonlinear ridge minus linear ridge. R² differences are in percentage points.");
-  table(s,[["Training window","Measure","Difference","95% low","95% high"],...d.intervals],[251,237,222,219,219],{y:182,hh:43,rh:46,body:22,highlight:[2]});
-  txt(s,"Inference",d.covered+" of the 6 intervals include zero. Additional random-feature draws reduce simulation noise. The newer test still contains 24 realized monthly returns.",68,528,1138,92,{size:26,bold:true,color:c.accent});
-  footer(s,"4,999 paired circular block-bootstrap samples, using three-month blocks");
-  notes(s,"The exploratory percentile intervals condition on the fitted forecasts. The same 24 realized months are reused across the three training windows. The intervals are marginal and do not adjust for multiple comparisons.");
+  const s=page("Historical forecasts track the published estimates","Table I. Nonlinear ridge with 12,000 features and a ridge penalty of 1,000.");
+  table(s,[["Training window","Paper R² (%)","Our R² (%)","Paper Sharpe","Our Sharpe"],...d.headline],
+    [258,230,219,239,220],{top:214,hh:55,rh:69,body:30,head:21,our:[2,4],boldOur:true});
+  finding(s,"The largest gap from the paper was "+d.r2gap+" percentage points for predictive R² and "+d.srgap+" for annualized timing Sharpe.",544);
+  notes(s,tableNote+" Relative to linear ridge, nonlinear ridge improved historical R² at all three windows. Its timing Sharpe was higher only in the 12-month fit (0.472 versus 0.460). Published results are reported at the precision printed in Table I. The full estimates and model comparisons are in the three final tables.",cite);
 }
-const tableKeys=["Table I, published","Original WRDS","Post-publication WRDS"];
-const tableTitles=["Table I · Published estimates","Table I · Original WRDS sample","Table I · 2024–2025 extension"];
-for(const [i,key] of tableKeys.entries()){
-  const s=slide(tableTitles[i],"Rolling windows of 12, 60 and 120 months. Ridgeless and linear denote the two linear models. Nonlinear denotes the random-feature ridge model.");
-  const labels=["Window · model","R²\n(%)","Sharpe","t(mean)","IR vs\nmarket","t(α) vs\nmarket","IR vs\nlinear","t(α) vs\nlinear","Max\nloss","Skew"];
-  table(s,[labels,...d.full[key]],[188,116,102,102,112,112,111,111,100,94],{y:189,hh:57,rh:40,body:20,head:17,highlight:[1,2]});
-  txt(s,"Interpretation","IR is the annualized information ratio. Max loss is measured in the paper’s volatility-standardized strategy units. A dash marks an inapplicable benchmark comparison.",66,620,1157,45,{size:17,color:c.muted});
-  footer(s,i===0?"Published Table I, page 495. The 12-month ridgeless R² uses the text’s uncensored estimate.":key);
-  notes(s,"IR and the alpha t-statistic are shown relative to the market and relative to the linear ridge timing strategy. The latter comparison applies only to nonlinear ridge. The maximum loss is minus the minimum monthly strategy return after applying the paper's volatility standardization. Values retain their original units; published values are rounded in the source. Table I in the paper averages 1,000 feature draws for the nonlinear ensemble.");
-}
-for(const group of [[7,8],[9,10],[11]]){
-  const both=group.length==2;
-  const s=slide(both?"Published Figures "+group[0]+" and "+group[1]:"Published Figure 11","Original exhibits from Kelly, Malamud and Zhou. The corresponding WRDS figures earlier in the presentation use the same model settings.");
-  for(const [i,n] of group.entries()){
-    const x=both?64+i*582:207;
-    txt(s,"Original source label "+n,"Figure "+n+"   ·   Journal page "+({7:490,8:491,9:492,10:493,11:496}[n]),x,177,both?550:865,27,{size:19,color:c.muted,align:"center"});
-    await referenceImage(s,n,x,211,both?555:865,424);
+const figTitles={
+  7:"Forecast accuracy near the interpolation point",8:"Market timing as the feature set grows",
+  9:"Market timing with longer training windows",10:"Market positions through 2020",
+  11:"Which predictors mattered most?"
+};
+const contexts={
+  7:"Figure 7. Twelve training months. At P/T = 1 the model has one feature per observation.",
+  8:"Figure 8. Twelve training months. Each line follows one ridge penalty as the feature count rises.",
+  9:"Figure 9. Information ratios and market-alpha t-statistics for 60- and 120-month training windows.",
+  10:"Figure 10. Six-month moving averages of the nonlinear model’s monthly market position.",
+  11:"Figure 11. Full-model performance minus performance after omitting one predictor and refitting."
+};
+for(const n of [7,8,9,10,11]){
+  const s=page(figTitles[n],contexts[n]);sourceLabels(s,n);
+  await originalImage(s,n,56,n===10?210:203,555,n<=9?372:359);
+  if(n<=9){
+    curves(s,n,"original",true);
+    const copy={
+      7:"In the paper and the replication, accuracy drops sharply near P = T under weak shrinkage.",
+      8:"In both historical estimates, timing Sharpe rises as the large model adds features.",
+      9:"The highest-complexity models retain positive market-relative information ratios in both training windows."
+    };
+    if(n===7){
+      txt(s,"Scale difference","The paper plots R² as a fraction and clips the extremes. WRDS shows the full R² range in percent and the squared coefficient norm.",56,584,1170,25,{size:16,color:soft});
+    } else {
+      txt(s,"Published horizontal scale","The published chart breaks the horizontal axis between the low and high values of P/T.",56,584,1160,25,{size:16,color:soft});
+    }
+    finding(s,copy[n]);
+    notes(s,curvesNote+(n===7?" Paper panel A uses a fraction and the WRDS chart reports a percentage. The published panels crop extreme estimates near P=T. The WRDS charts use the full data range and report the average squared coefficient norm.":"")+" The left panel reproduces the published figure on journal page "+pages[n]+".",cite);
+  } else if(n===10){
+    positionChart(s,"original",649,222,575,304);windowKey(s,717,543,true);
+    txt(s,"Recessions","Gray bands on the published chart mark NBER recessions.",56,576,1100,31,{size:17,color:soft});
+    finding(s,"The 12-month fit moves furthest between long and short positions. Longer training windows keep positions closer to zero.");
+    notes(s,"The reported position is a six-month trailing average of the nonlinear ensemble forecast. The left figure supplies the original NBER recession shading. The right series use the historical WRDS trading months. Positive values indicate a long position.",cite);
+  } else {
+    omissionCharts(s,"original",true);
+    const v=d.omissions.original,k=v.r2.indexOf(Math.max(...v.r2)),name=v.names[k]==="lag_excess"?"lagged market excess return":v.names[k];
+    txt(s,"Measures","Bars and line in the paper correspond to the two separate WRDS measures.",56,576,1148,31,{size:17,color:soft});
+    finding(s,"The largest historical accuracy loss came from removing "+name+". Our R² fell "+num(v.r2[k])+" percentage points.");
+    notes(s,omissionNote+" The original figure uses the left axis for R² and the right axis for Sharpe. The replication gives each statistic its own axis.",cite);
   }
-  footer(s,"Kelly, Malamud & Zhou (2024), The Journal of Finance, 79, 459–503");
-  notes(s,"Reproduced unaltered from the paper supplied with this study. The original journal artwork provides a visual reference for the replication. The newer return sample is an extension and has no published counterpart.");
 }
+{
+  const s=page("Linear ridge led in the two-year holdout","January 2024–December 2025. Both strategies forecast the same 24 monthly excess returns.");
+  table(s,[["Training window","Nonlinear R² (%)","Linear R² (%)","Nonlinear Sharpe","Linear Sharpe"],...d.forward],
+    [238,231,218,255,224],{top:213,hh:57,rh:69,body:29,head:20,our:[2,4]});
+  finding(s,"Nonlinear R² was negative in all three windows. Linear ridge produced smaller forecast-error variance and a higher timing Sharpe each time.",540);
+  notes(s,"Predictive R² is one minus the ratio of forecast-error variance to realized target variance. Negative R² can coexist with a positive timing Sharpe. "+periodNote,cite);
+}
+const postTitles={7:"Forecast errors in 2024–2025",8:"Market timing in 2024–2025",9:"Longer training windows in 2024–2025",
+  10:"Market positions in 2024–2025",11:"Predictor importance in 2024–2025"};
+const postContext={7:"Figure 7 extension. Twelve training months and seven levels of ridge shrinkage.",
+  8:"Figure 8 extension. Risk-adjusted performance of the 12-month rolling model.",
+  9:"Figure 9 extension. Sixty training months in the top row and 120 in the bottom row.",
+  10:"Figure 10 extension. Each line is a six-month average of the ensemble’s monthly market position.",
+  11:"Figure 11 extension. Each omission refits the same nonlinear model using the other 14 predictors."};
+for(const n of [7,8,9,10,11]){
+  const s=page(postTitles[n],postContext[n]);
+  if(n<=9){
+    curves(s,n,"post",false);
+    const panel=d.panels[n].post,getEnd=j=>panel[j].series.at(-1).y.at(-1);
+    const k=panel[0].series[0].x.findIndex(v=>Math.abs(v)<1e-10);
+    const copy={7:"With 12 features and 12 training months, R² fell to "+num(panel[0].series[0].y[k],1)+"% at the weakest penalty (z = 0.001).",
+      8:"With 12,000 features and the strongest shrinkage, the timing strategy’s annualized Sharpe was "+num(getEnd(0))+" over the 24 months.",
+      9:"At 12,000 features and z = 1,000, the market-relative information ratios were "+num(getEnd(0))+" and "+num(getEnd(2))+" for the two training windows."};
+    finding(s,copy[n],632);
+    notes(s,curvesNote+" These curves evaluate the rolling forecasts on 2024–2025. The published paper ends in 2020.");
+  } else if(n===10){
+    positionChart(s,"post",58,184,1152,332);windowKey(s,301,540);
+    const positive=d.long_positions.post;
+    finding(s,"The 12-month strategy held a positive average position in "+positive[0]+" of the "+positive[1]+" holdout months.",600);
+    notes(s,"Trailing six-month means use the observations before January 2024 when required. The three strategies use the same realized dates. Calendar year 2026 marks the end of the displayed time axis. The final observation is December 2025.");
+  } else {
+    omissionCharts(s,"post",false);
+    const v=d.omissions.post,k=v.r2.indexOf(Math.max(...v.r2)),name=v.names[k]==="ltr"?"the long-term government bond return":v.names[k];
+    finding(s,"Omitting "+name+" caused the largest loss of holdout R², "+num(v.r2[k])+" percentage points.",601);
+    notes(s,omissionNote+" These comparisons are descriptive estimates based on 24 return months.");
+  }
+}
+{
+  const s=page("What can 24 months establish?","Paired differences subtract linear ridge from nonlinear ridge. R² differences are in percentage points.");
+  table(s,[["Training window","Measure","Difference","95% low","95% high"],...d.intervals],
+    [248,230,238,226,224],{top:186,hh:49,rh:50,body:23,head:19,our:[2]});
+  const intervalsText=d.covered===6?"All six 95% intervals include zero.":d.covered+" of the six 95% intervals include zero.";
+  finding(s,intervalsText+" The holdout favors linear ridge, but two years of returns leave the longer-run ranking uncertain.",572);
+  notes(s,"The intervals use 4,999 paired circular block-bootstrap samples with three-month blocks. The same 24 market returns appear in every training-window comparison. Percentile intervals are conditional on the fitted forecasts and marginal across the six comparisons.");
+}
+const measureNames=["Predictive R² (%)","Timing Sharpe","t(mean return)","IR vs. market","t(alpha) vs. market",
+  "IR vs. linear","t(alpha) vs. linear","Maximum loss","Skewness"];
+const sourceKeys=["Table I, published","Original WRDS","Post-publication WRDS"];
+windows.forEach((w,wi)=>{
+  const s=page("Table I with "+w+" months of training","Paper and WRDS use the historical sample through 2020. The third column in each model group scores the 2024–2025 holdout.");
+  const widths=[226,102,108,102,102,108,102,102,108,106];
+  const headers=["Measure","Paper","WRDS","2024–25","Paper","WRDS","2024–25","Paper","WRDS","2024–25"];
+  const rows=measureNames.map((m,mi)=>[m,...[0,1,2].flatMap(model=>sourceKeys.map(source=>d.full[source][wi*3+model][mi+1]))]);
+  const groupStart=56+widths[0];
+  ["Linear ridgeless","Linear ridge","Nonlinear ridge"].forEach((label,i)=>{
+    const pos=groupStart+widths.slice(1,1+i*3).reduce((sum,v)=>sum+v,0);
+    const groupWidth=widths.slice(1+i*3,4+i*3).reduce((sum,v)=>sum+v,0);
+    txt(s,"Model "+i,label,pos,174,groupWidth,31,{size:21,bold:true,align:"center"});
+    line(s,"Model rule "+i,pos+5,208,groupWidth-10);
+  });
+  table(s,[headers,...rows],widths,{top:217,hh:40,rh:39,body:18,head:17,our:[2,5,8]});
+  const foot=wi===0?"The paper’s table censors ridgeless R² at <−100%. Section V.D gives −9,764%. A dash marks an inapplicable comparison.":
+    "IR is the annualized information ratio. Maximum loss uses volatility-standardized strategy returns. A dash marks an inapplicable comparison.";
+  txt(s,"Table note",foot,56,632,1168,49,{size:17,color:soft});
+  notes(s,tableNote+" The published nonlinear estimates use 1,000 feature draws. The historical WRDS and 2024–2025 results use the same matched draws. Ridgeless uses the minimum-norm linear fit. Linear and nonlinear ridge use a penalty of 1,000. IR and alpha t-statistics are evaluated against the market and the linear timing strategy.",cite);
+});
 await (await PresentationFile.exportPptx(p)).save(path.join(stage,"candidate.pptx"));
 await fs.writeFile(path.join(stage,"manifest.json"),JSON.stringify(manifest));
 if(renderFlag==="--render"){
