@@ -72,15 +72,26 @@ def readout(result):
     post = table.xs("Post-publication WRDS")
     non = post.xs("Nonlinear ridge",level=1)
     lin = post.xs("Linear ridge",level=1)
-    wins = int((non["R² (%)"]>lin["R² (%)"]).sum())
-    positives = int((non["R² (%)"]>0).sum())
-    lines.append(f"In the newer sample, nonlinear R² was positive in {positives} of 3 windows and "
-                 f"exceeded linear ridge in {wins} of 3. Each window uses the same 24 realized months.")
-    if accepted:
+    linear_leads = lin[["R² (%)", "Sharpe"]] > non[["R² (%)", "Sharpe"]]
+    if linear_leads.all().all():
+        lines.append("In 2024–2025, linear ridge had higher predictive R² and higher timing Sharpe "
+                     "than nonlinear ridge at every training-window length.")
+    else:
+        lines.append(f"In 2024–2025, linear ridge had higher predictive R² in "
+                     f"{linear_leads['R² (%)'].sum()} of 3 windows and higher timing Sharpe in "
+                     f"{linear_leads['Sharpe'].sum()} of 3.")
+    if accepted or count == TARGET:
         evidence = result["holdout_evidence"]
         include_zero = int(((evidence["95% low"] <= 0) & (evidence["95% high"] >= 0)).sum())
-        lines.append(f"Of the six paired 95% block-bootstrap intervals for the R² and Sharpe differences, "
-                     f"{include_zero} include zero. The two-year test leaves substantial uncertainty.")
+        if include_zero == len(evidence):
+            lines.append("All six paired 95% intervals include zero. These two years leave the "
+                         "longer-run ranking uncertain.")
+        else:
+            lines.append(f"{include_zero} of the six paired 95% intervals include zero.")
+    lines.extend([
+        "These 24 realized returns show how the fitted forecasts performed. The true conditional mean is unobserved.",
+        "The holdout cannot separate any reduction in misspecification from the cost of estimating the extra coefficients.",
+    ])
     return "\n".join(lines)
 
 
