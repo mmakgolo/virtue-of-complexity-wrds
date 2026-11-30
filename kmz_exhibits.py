@@ -299,9 +299,9 @@ def render_exhibits(months, y, feature_names, forecasts, curves, drop_forecasts,
         ("Originally planned draws" if accepted_draws is not None else "Requested independent draws"):target_draws,
         "Run status":labels,
     }).set_index("Exhibit")
-    reference_dir = Path(__file__).resolve().parent / "data" / "paper_figures"
+    reference_dir = Path(__file__).resolve().parent / "paper" / "group-draft" / "figures"
     return {"status":status, "table":table, "headline":headline,
             "original_gap":estimated["original"]-pub,
             "holdout_evidence":_holdout_evidence(months,y,forecasts,draws,holdout),
             "importance":importance, "figures":figures,
-            "reference_paths":{n:reference_dir/f"figure_{n}.png" for n in FIGURE_PAGES}}
+            "reference_paths":{n:reference_dir/f"journal-{n}.png" for n in FIGURE_PAGES}}

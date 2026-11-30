@@ -8,14 +8,11 @@ __pycache__/
 .pgpass
 pgpass.conf
 
-/data/*
-!/data/paper_figures/
+/data/
 /.deckbuild/
-/paper/build/
+/paper/**/build/
 /.chart-data-*/
-/.kmz_run/*
-!/.kmz_run/prelim_report/
-/.kmz_run/prelim_report/*
-!/.kmz_run/prelim_report/build_report.py
-!/.kmz_run/prelim_report/publish_6000.py
+/.kmz_run/
+/paper/group-draft/group-draft-latex.zip
+/The Virtue of Complexity in Return Prediction - Final - 5061 Draws - LaTeX.zip
 /Kelly_Malamud_Zhou_WRDS_six_draws.ipynb

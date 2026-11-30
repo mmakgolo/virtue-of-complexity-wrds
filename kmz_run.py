@@ -367,17 +367,8 @@ def run(workers=5, refresh_wrds=False, refresh_every=50, backend=None, draw_limi
             if error:
                 status["error"] = str(error)
             atomic_json(status_path, status)
-        def preserve_requested_report():
-            request = WORK / "prelim_report" / f"boundary_{len(ids)}.request.json"
-            if request.is_file():
-                try:
-                    from kmz_capture import preserve_request
-                    preserve_request(directory, len(ids), request)
-                except (OSError, ValueError) as exc:
-                    print(f"Report boundary backup deferred: {exc}",flush=True)
         def refresh():
             from kmz_notebook import refresh_notebook
-            preserve_requested_report()
             refresh_notebook(data, directory)
         def interim_refresh():
             try:
@@ -387,8 +378,6 @@ def run(workers=5, refresh_wrds=False, refresh_every=50, backend=None, draw_limi
         update_status("running")
         print(f"{utc_now()} · {len(ids):,}/{TARGET:,} complete · {workers} workers · {directory.name}",flush=True)
         try:
-            # A restart can land at the reporting milestone before its notebook was rendered.
-            preserve_requested_report()
             with ProcessPoolExecutor(max_workers=workers, initializer=init_worker,
                                      initargs=(X, y, months, backend)) as pool:
                 pending = {}
