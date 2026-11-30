@@ -1,0 +1,77 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[letterpaper,top=.55in,bottom=.48in,left=.53in,right=.53in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{array,booktabs}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Table I. Out-of-sample market timing performance},pdfauthor={MSQF Group Project}}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand{\panel}[2]{\midrule[.65pt]
+  \multicolumn{12}{@{}l}{\rule[-3pt]{0pt}{12pt}\textbf{Panel #1.} #2-month training window}\\
+  \midrule[.35pt]}
+\newcommand{\twoline}[2]{\shortstack[r]{#1\\#2}}
+\begin{document}
+\begin{center}
+{\large\bfseries Table I}\par\vspace{3pt}
+{\LARGE\bfseries Out-of-sample market timing performance}
+\end{center}
+\vspace{2pt}
+\begingroup
+\fontsize{10}{14.4}\selectfont
+\setlength{\tabcolsep}{1.5pt}
+\renewcommand{\arraystretch}{1.03}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}cl*{9}{r}@{}}
+\toprule[.85pt]
+Model & Shrinkage & Sample & $R^2$ & SR & $t$ & \twoline{IR v.}{Mkt} & $t$ & \twoline{IR v.}{Linear} & $t$ & \twoline{Max}{loss} & Skew \\
+\panel{A}{12}
+Linear & $z=0^{+}$ & Published & $<\!-100\%$ & $-0.11$ & $-1.0$ & $-0.16$ & $-1.6$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $98.5$ & $-0.9$ \\
+ &  & WRDS to 2020 & $-9{,}764.333\%$ & $-0.108$ & $-1.02$ & $-0.165$ & $-1.55$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $98.49$ & $-0.86$ \\
+ &  & WRDS 2024--25 & $-9{,}153.488\%$ & $0.588$ & $0.83$ & $0.278$ & $0.36$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $25.68$ & $2.01$ \\
+\addlinespace[3.6pt]
+Linear & $z=10^{3}$ & Published & $-3.8\%$ & $0.46$ & $4.4$ & $0.33$ & $3.1$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $2.4$ & $-0.1$ \\
+ &  & WRDS to 2020 & $-3.830\%$ & $0.460$ & $4.37$ & $0.326$ & $3.06$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $2.43$ & $-0.05$ \\
+ &  & WRDS 2024--25 & $-7.745\%$ & $1.029$ & $1.45$ & $-0.302$ & $-0.39$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $0.48$ & $-0.15$ \\
+\addlinespace[3.6pt]
+Nonlinear & $z=10^{3}$ & Published & $0.6\%$ & $0.47$ & $4.5$ & $0.31$ & $2.9$ & $0.26$ & $2.5$ & $1.2$ & $2.5$ \\
+ &  & WRDS to 2020 & $0.594\%$ & $0.472$ & $4.48$ & $0.309$ & $2.90$ & $0.264$ & $2.48$ & $1.23$ & $2.47$ \\
+ &  & WRDS 2024--25 & $-10.584\%$ & $0.255$ & $0.36$ & $-0.253$ & $-0.33$ & $-0.476$ & $-0.63$ & $0.32$ & $0.29$ \\
+\addlinespace[2pt]
+\panel{B}{60}
+Linear & $z=0^{+}$ & Published & $-96.6\%$ & $0.00$ & $0.0$ & $-0.07$ & $-0.6$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $35.8$ & $-11.1$ \\
+ &  & WRDS to 2020 & $-96.623\%$ & $0.000$ & $0.00$ & $-0.069$ & $-0.64$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $35.82$ & $-11.06$ \\
+ &  & WRDS 2024--25 & $-45.394\%$ & $-0.696$ & $-0.98$ & $-0.812$ & $-1.05$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $1.20$ & $-0.40$ \\
+\addlinespace[3.6pt]
+Linear & $z=10^{3}$ & Published & $-0.5\%$ & $0.44$ & $4.1$ & $0.10$ & $0.9$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $1.4$ & $-0.3$ \\
+ &  & WRDS to 2020 & $-0.487\%$ & $0.441$ & $4.09$ & $0.101$ & $0.93$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $1.38$ & $-0.30$ \\
+ &  & WRDS 2024--25 & $-1.166\%$ & $1.226$ & $1.73$ & $-0.597$ & $-0.77$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $0.30$ & $-0.85$ \\
+\addlinespace[3.6pt]
+Nonlinear & $z=10^{3}$ & Published & $0.5\%$ & $0.42$ & $3.9$ & $0.25$ & $2.3$ & $0.27$ & $2.5$ & $0.5$ & $1.7$ \\
+ &  & WRDS to 2020 & $0.446\%$ & $0.423$ & $3.92$ & $0.251$ & $2.30$ & $0.273$ & $2.51$ & $0.46$ & $1.65$ \\
+ &  & WRDS 2024--25 & $-2.290\%$ & $0.288$ & $0.41$ & $-0.065$ & $-0.08$ & $-0.031$ & $-0.04$ & $0.08$ & $0.21$ \\
+\addlinespace[2pt]
+\panel{C}{120}
+Linear & $z=0^{+}$ & Published & $-26.6\%$ & $0.20$ & $1.8$ & $0.14$ & $1.2$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $15.4$ & $-6.5$ \\
+ &  & WRDS to 2020 & $-26.618\%$ & $0.196$ & $1.76$ & $0.136$ & $1.21$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $15.42$ & $-6.54$ \\
+ &  & WRDS 2024--25 & $-22.585\%$ & $-0.770$ & $-1.09$ & $0.171$ & $0.22$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $1.58$ & $-1.11$ \\
+\addlinespace[3.6pt]
+Linear & $z=10^{3}$ & Published & $0.1\%$ & $0.49$ & $4.4$ & $0.13$ & $1.2$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $0.8$ & $-0.9$ \\
+ &  & WRDS to 2020 & $0.091\%$ & $0.486$ & $4.37$ & $0.129$ & $1.15$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $0.82$ & $-0.87$ \\
+ &  & WRDS 2024--25 & $-0.497\%$ & $1.329$ & $1.88$ & $0.232$ & $0.30$ & \multicolumn{1}{c}{---} & \multicolumn{1}{c}{---} & $0.33$ & $-0.76$ \\
+\addlinespace[3.6pt]
+Nonlinear & $z=10^{3}$ & Published & $0.3\%$ & $0.41$ & $3.7$ & $0.24$ & $2.2$ & $0.24$ & $2.2$ & $0.3$ & $0.9$ \\
+ &  & WRDS to 2020 & $0.299\%$ & $0.409$ & $3.68$ & $0.244$ & $2.17$ & $0.246$ & $2.19$ & $0.33$ & $0.83$ \\
+ &  & WRDS 2024--25 & $-1.215\%$ & $0.333$ & $0.47$ & $-0.057$ & $-0.07$ & $-0.091$ & $-0.12$ & $0.04$ & $0.23$ \\
+\bottomrule[.85pt]
+\end{tabular*}
+\endgroup
+\vspace{8pt}
+
+\begingroup\fontsize{9.3}{12.1}\selectfont
+\textit{Samples.} Historical forecasts end in December 2020 and begin in January 1931, 1935, and 1940 for Panels A, B, and C, respectively. Every 2024--25 row uses the same 24 months, January 2024 through December 2025. For each month, we average nonlinear forecasts across 5,061 draws of 12,000 random features.\par
+\vspace{4pt}
+\textit{Measures.} $R^2$ is monthly out-of-sample forecast accuracy. SR and IR are annualized Sharpe and information ratios. The three $t$ columns test the mean timing return, alpha versus the market, and alpha versus linear ridge, respectively. Max loss is the worst one-month loss in volatility-standardized return units. Dashes indicate that the linear comparison does not apply.\par
+\vspace{4pt}
+\textit{Source.} Published rows follow \href{https://doi.org/10.1111/jofi.13298}{Kelly, Malamud, and Zhou, \textit{The Virtue of Complexity in Return Prediction}, Table~I}. The journal prints $<\!-100\%$ in Panel~A and gives $-9{,}764\%$ in Section~V.D. WRDS rows use the CRSP replication with Goyal--Welch predictors.
+\endgroup
+\end{document}

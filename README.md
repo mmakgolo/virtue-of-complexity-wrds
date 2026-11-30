@@ -7,6 +7,7 @@ This project reproduces Table I and Figures 7–11 of Kelly, Malamud and Zhou us
 | Item | Files |
 | --- | --- |
 | Group working paper, with five figures comparing the published and WRDS results | [Read the PDF](paper/group-draft/group-draft.pdf) · [Edit the manuscript](paper/group-draft/paper.tex) · [Edit figure captions](paper/group-draft/figure-comparisons.tex) |
+| Table I comparison of published results, WRDS through 2020, and the 2024–2025 holdout | [Read the table](paper/group-draft/table-i-comparison.pdf) · [Edit the LaTeX](paper/group-draft/table-i-comparison.tex) |
 | Fordham paper | [Read the PDF](The%20Virtue%20of%20Complexity%20in%20Return%20Prediction%20-%20Final%20-%205061%20Draws.pdf) · [Edit the manuscript](paper/paper.tex) · [Edit the empirical results](paper/results.tex) |
 | Replication and presentation | [Jupyter notebook](Kelly_Malamud_Zhou_WRDS.ipynb) · [Validation report](Final%20WRDS%20Validation%20-%205061%20Draws.pdf) · [PowerPoint](Validation%20of%20The%20Virtue%20of%20Complexity.pptx) |
 
